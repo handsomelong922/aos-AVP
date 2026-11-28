@@ -20,6 +20,7 @@ notes=$(mktemp)
 trap 'rm -f -- "$notes"' EXIT
 cat >"$notes" <<EOF
 - 基于上游 NOVA Video Player v$version。保留 Android 9 TV 手动等比缩放、1% 步进和倍率记忆，以及字幕选择和延迟记忆。
+- 启动修复：统一 Next 的媒体库地址和安装包声明，修复打开电视首页时可能闪退。已安装 Next 2676383 的用户可直接覆盖安装，无需卸载或清空设置。
 - 32 位请选择 32-bit APK（armeabi-v7a），64 位请选择 64-bit APK（arm64-v8a）。
 - 从旧签名的 NOVA Zoom 6.6.5 迁移：本版的应用 ID 和签名已更换，可与旧版并存，不能覆盖旧版，设置不会自动迁移。
 - 后续 NOVA Zoom Next 版本使用同一个签名，可覆盖这个新系列的版本。

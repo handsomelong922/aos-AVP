@@ -28,6 +28,8 @@ git -C "$src/Video" apply "$root/patches/Video-zoom-renderer-fix.patch"
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.SubtitleDelayPreferenceTest
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.SubtitleMemoryPolicyTest
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.LegacyTvManualZoomTest
+    # Test the merged manifest against the media URIs used on Android 9 TV startup.
+    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor testNoamazonDebugUnitTest --tests "*.StartupProviderApi28Test" -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
     bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor assembleNoamazonRelease lintNoamazonRelease -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
 )
 shopt -s nullglob
@@ -50,6 +52,7 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq 'leanback-launchable-activity:' "$out/badging-$abi.txt"
     grep -Fxq "native-code: '$abi' " "$out/badging-$abi.txt" || grep -Fxq "native-code: '$abi'" "$out/badging-$abi.txt"
     ! grep -Eq '^(application-debuggable|split:)' "$out/badging-$abi.txt"
+    python3 "$root/inputs.py" verify-startup "$apk" "$sdk/build-tools/37.0.0/aapt"
     python3 "$root/inputs.py" verify "$src" "$apk" "$abi"
 done
 (cd "$out"; sha256sum *.apk > SHA256SUMS)

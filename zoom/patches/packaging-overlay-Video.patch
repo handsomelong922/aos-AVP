@@ -30,7 +30,7 @@ index 24531edaf1a9656fad6d2b8e021fbc529fb6f2d4..a0ed48dfef4b9e3f9c4d1830df9a170c
              tools:ignore="ExportedContentProvider" />
          <!-- BroadcastReceiver to trigger database import -->
 diff --git a/build.gradle b/build.gradle
-index c03ba2da14a14bbadba307535395c2b0f7a8d66a..ca521455fc0379c9ec81fc290b26f147c4815526 100644
+index 018fc73fa5312fc090788301f3c02702e1abcd24..736a4543982a4286cb35919ada6477604fea6cb6 100644
 --- a/build.gradle
 +++ b/build.gradle
 @@ -122,6 +122,7 @@ android {
@@ -55,7 +55,7 @@ index c03ba2da14a14bbadba307535395c2b0f7a8d66a..ca521455fc0379c9ec81fc290b26f147
              versionName = versionName + "-" + getFormattedDate()
              // 2549909 is 20221124 last Google play release to reset counter
 -            versionCode = 2549909 + getDate()
-+            versionCode = Math.max(2676383, 2549909 + getDate())
++            versionCode = Math.max(2676404, 2549909 + getDate())
          }
          //archivesBaseName = "" + applicationId + "-" + versionCode + "-" + versionName
          project.extensions.getByType(BasePluginExtension).archivesName.set(applicationId + "-" + versionCode + "-" + versionName)
@@ -158,3 +158,55 @@ index bfd068bc07d774a65d1928caa66158f97851837c..b663000367afd6f0aac2fd7254abab16
                          MxSubPaths.add(subUri);
                      }
                      if (log.isDebugEnabled()) log.debug("onResumeReady: subPath {} -> subUri {}-> subLanguage {}", subPath, subUri, subLanguage);
+diff --git a/src/test/java/com/archos/mediacenter/video/StartupProviderApi28Test.java b/src/test/java/com/archos/mediacenter/video/StartupProviderApi28Test.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb12a928ac012dc7da7d6804ceef88b71b1ff2e9
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/StartupProviderApi28Test.java
+@@ -0,0 +1,46 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++package com.archos.mediacenter.video;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertNotNull;
++
++import android.app.Application;
++import android.content.pm.ProviderInfo;
++import android.net.Uri;
++
++import com.archos.mediaprovider.video.ScraperStore;
++import com.archos.mediaprovider.video.VideoProvider;
++import com.archos.mediaprovider.video.VideoStore;
++import com.archos.mediascraper.AutoScrapeService;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.RuntimeEnvironment;
++import org.robolectric.annotation.Config;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 28, application = Application.class)
++public class StartupProviderApi28Test {
++    @Test
++    public void tvStartupRegistersObserverOnOwnProvider() {
++        Uri activityObserverUri = VideoStore.Video.Media.EXTERNAL_CONTENT_URI;
++        assertResolvesToPlayerProvider(".video", activityObserverUri.getAuthority());
++        // This is the observer registration called by MainActivityLeanback.onCreate.
++        AutoScrapeService.registerObserver(RuntimeEnvironment.getApplication());
++    }
++
++    @Test
++    public void scraperRequestsCanFindSameProvider() {
++        assertResolvesToPlayerProvider(".scraper", ScraperStore.AUTHORITY);
++    }
++
++    private static void assertResolvesToPlayerProvider(String suffix, String authority) {
++        Application app = RuntimeEnvironment.getApplication();
++        assertEquals(app.getPackageName() + suffix, authority);
++        ProviderInfo provider = app.getPackageManager().resolveContentProvider(authority, 0);
++        assertNotNull("Unregistered media-provider authority: " + authority, provider);
++        assertEquals(app.getPackageName(), provider.packageName);
++        assertEquals(VideoProvider.class.getName(), provider.name);
++    }
++}

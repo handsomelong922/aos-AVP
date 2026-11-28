@@ -1,5 +1,5 @@
 diff --git a/src/com/archos/mediaprovider/ArchosMediaCommon.java b/src/com/archos/mediaprovider/ArchosMediaCommon.java
-index 60a9c5a4dfa8e6116e41ae1a969518a4c2fe895c..a285699a4002e6d5221da517eb89cad3322001c5 100644
+index 60a9c5a4dfa8e6116e41ae1a969518a4c2fe895c..ef0f42bcd381feedc23c8b4c71147a1dcf2722c8 100644
 --- a/src/com/archos/mediaprovider/ArchosMediaCommon.java
 +++ b/src/com/archos/mediaprovider/ArchosMediaCommon.java
 @@ -38,13 +38,13 @@ public final class ArchosMediaCommon {
@@ -7,14 +7,14 @@ index 60a9c5a4dfa8e6116e41ae1a969518a4c2fe895c..a285699a4002e6d5221da517eb89cad3
      public static final String CONTENT_AUTHORITY_SLASH_ANDROID = CONTENT + AUTHORITY_ANDROID + SLASH;
  
 -    public static final String AUTHORITY_VIDEO = "com.archos.media.videocommunity";
-+    public static final String AUTHORITY_VIDEO = "org.courville.nova.zoom.video";
++    public static final String AUTHORITY_VIDEO = "org.courville.nova.zoom.next.video";
      public static final String CONTENT_AUTHORITY_SLASH_VIDEO = CONTENT + AUTHORITY_VIDEO + SLASH;
  
      public static final String AUTHORITY_MUSIC = "com.archos.media.music";
      public static final String CONTENT_AUTHORITY_SLASH_MUSIC = CONTENT + AUTHORITY_MUSIC + SLASH;
  
 -    public static final String AUTHORITY_SCRAPER = "com.archos.media.scrapercommunity";
-+    public static final String AUTHORITY_SCRAPER = "org.courville.nova.zoom.scraper";
++    public static final String AUTHORITY_SCRAPER = "org.courville.nova.zoom.next.scraper";
      public static final String CONTENT_AUTHORITY_SLASH_SCRAPER = CONTENT + AUTHORITY_SCRAPER + SLASH;
  
      /* Scanned files get _id >= this value. (Integer.MAX_VALUE / 2) rounded to human readable form */

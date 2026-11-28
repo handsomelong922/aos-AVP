@@ -50,6 +50,35 @@ def native(apk, abi):
     return libs
 
 
+def verify_startup_provider(apk, aapt):
+    """Check both the packaged manifest and release DEX, not just the debug variant."""
+    package = "org.courville.nova.zoom.next"
+    authorities = {package + ".video", package + ".scraper"}
+    manifest = run(str(aapt), "dump", "xmltree", str(apk), "AndroidManifest.xml")
+    providers = re.findall(r"^ +E: provider \(.*?\)\n((?: +A: .*\n)+)", manifest, re.M)
+    video_names = [p for p in providers if re.search(
+        r'android:name\(0x[0-9a-f]+\)="com\.archos\.mediaprovider\.video\.VideoProvider"', p)]
+    require(len(video_names) == 1, f"{apk}: expected one VideoProvider in APK manifest")
+    declared = re.search(r'android:authorities\(0x[0-9a-f]+\)="([^"]+)"', video_names[0])
+    require(declared and set(declared[1].split(";")) == authorities,
+            f"{apk}: packaged VideoProvider has incorrect authorities")
+
+    with zipfile.ZipFile(apk) as z:
+        dex = [z.read(file) for file in z.namelist() if re.fullmatch(r"classes[0-9]*\.dex", file)]
+
+    def has_dex_string(authority):
+        value = authority.encode("ascii")
+        # These short ASCII DEX strings have a one-byte ULEB128 length.
+        encoded = bytes([len(value)]) + value + b"\0"
+        return any(encoded in item for item in dex)
+
+    for authority in authorities:
+        require(has_dex_string(authority), f"{apk}: missing compiled authority {authority}")
+        stale = authority.replace(".next.", ".")
+        require(not has_dex_string(stale), f"{apk}: stale compiled authority {stale}")
+    print(f"{apk.name}: TV startup media-provider contract verified")
+
+
 def prepare(root, work):
     manifest = root / "manifest.xml"
     require(sha(manifest) == MANIFEST_SHA, "Official manifest hash mismatch")
@@ -91,5 +120,7 @@ if __name__ == "__main__":
         require(sha(official) == APK_HASH[abi], "Official APK changed")
         require(native(apk, abi) == native(official, abi), f"Native parity failed: {abi}")
         print(f"{abi}: 22 exact upstream native objects")
+    elif sys.argv[1] == "verify-startup":
+        verify_startup_provider(Path(sys.argv[2]), Path(sys.argv[3]))
     else:
         raise SystemExit("Unknown command")
