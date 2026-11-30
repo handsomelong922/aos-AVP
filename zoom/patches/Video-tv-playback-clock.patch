@@ -239,10 +239,10 @@ index 0000000..4a8b1a1
 +}
 diff --git a/src/test/java/com/archos/mediacenter/video/player/TvPlaybackClockApi28Test.java b/src/test/java/com/archos/mediacenter/video/player/TvPlaybackClockApi28Test.java
 new file mode 100644
-index 0000000..bbb0de8
+index 0000000..6c860eb
 --- /dev/null
 +++ b/src/test/java/com/archos/mediacenter/video/player/TvPlaybackClockApi28Test.java
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,84 @@
 +/* SPDX-License-Identifier: Apache-2.0 */
 +package com.archos.mediacenter.video.player;
 +
@@ -272,6 +272,7 @@ index 0000000..bbb0de8
 +    @Test @Config(qualifiers = "sw360dp-land")
 +    public void installsClockInFallbackControllerAndLeavesPhoneAlone() {
 +        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        activity.setTheme(R.style.ArchosThemeBlueOverlay);
 +        RelativeLayout layout = (RelativeLayout) LayoutInflater.from(activity)
 +                .inflate(R.layout.player_controller_inside, null);
 +        assertNull(layout.findViewById(R.id.clock));
@@ -285,9 +286,10 @@ index 0000000..bbb0de8
 +        assertEquals(count, layout.getChildCount());
 +    }
 +
-+    @Test @Config(qualifiers = "sw540dp-land-notouch-mdpi")
++    @Test @Config(qualifiers = "sw540dp-land-mdpi-notouch")
 +    public void reusesTvClockAndKeepsItInsideSafeArea() {
 +        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        activity.setTheme(R.style.ArchosThemeBlueOverlay);
 +        RelativeLayout layout = (RelativeLayout) LayoutInflater.from(activity)
 +                .inflate(R.layout.player_controller_inside, null);
 +        TextView existing = layout.findViewById(R.id.clock);
@@ -305,6 +307,7 @@ index 0000000..bbb0de8
 +
 +    @Test public void clockFollowsEitherControlSurfaceButNeverSplitPlayback() {
 +        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        activity.setTheme(R.style.ArchosThemeBlueOverlay);
 +        TextView clock = new TextView(activity);
 +        for (int i = 0; i < 8; i++) {
 +            boolean controls = (i & 1) != 0, menu = (i & 2) != 0, split = (i & 4) != 0;
