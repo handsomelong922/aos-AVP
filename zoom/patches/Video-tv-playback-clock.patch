@@ -1,0 +1,326 @@
+diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerController.java b/src/main/java/com/archos/mediacenter/video/player/PlayerController.java
+index 0577d16..535ad93 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/PlayerController.java
++++ b/src/main/java/com/archos/mediacenter/video/player/PlayerController.java
+@@ -25,7 +25,6 @@ import android.content.SharedPreferences.Editor;
+ import android.content.pm.PackageManager;
+ import android.graphics.Color;
+ import android.graphics.Rect;
+-import android.graphics.Typeface;
+ import android.graphics.drawable.AnimationDrawable;
+ import android.graphics.drawable.Drawable;
+ import android.graphics.drawable.LayerDrawable;
+@@ -37,7 +36,6 @@ import android.os.Message;
+ import androidx.preference.PreferenceManager;
+ import androidx.appcompat.app.ActionBar;
+ 
+-import com.archos.mediacenter.video.leanback.overlay.Clock;
+ 
+ import android.text.format.DateFormat;
+ import android.util.DisplayMetrics;
+@@ -646,23 +644,8 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             mEndTime = (TextView) v.findViewById(R.id.time);
+             mSeekState = v.findViewById(R.id.seek_state);
+             mCurrentTime = (TextView) v.findViewById(R.id.time_current);
+-            // The clock is only for actual leanback devices
+-            if (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || isChromeOS(mContext)) {
+-                if (log.isDebugEnabled()) log.debug("initControllerView: FEATURE_LEANBACK");
+-                mClock = (TextView) v.findViewById(R.id.clock);
+-                if(mClock!=null) {
+-                    // in the player we change the typeface and add shadow to improve visibility over the video plane
+-                    mClock.setShadowLayer(2, 0, 0, Color.BLACK);
+-                    mClock.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+-                    mClock.setTextColor(Color.WHITE);
+-                    if (DateFormat.is24HourFormat(mContext)) {
+-                        mDateFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
+-                    } else {
+-                        mDateFormat = new SimpleDateFormat("h:mm", Locale.getDefault());
+-                    }
+-                    updateClock();
+-                }
+-            } else if (log.isDebugEnabled()) log.debug("initControllerView: no FEATURE_LEANBACK");
++            mClock = TvPlaybackClock.attach(v, isPlaybackTv() || isChromeOS(mContext));
++            updateClock();
+         }
+         else{
+             this.mUnlockInstructions2 = unlockInstructions;
+@@ -831,6 +814,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             }
+         }
+         showControlBar(mControlBarShowing);
++        updateClockVisibility();
+         showVolumeBar(mVolumeBarShowing);
+     }
+ 
+@@ -842,6 +826,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+         mContentInsetTop = contentInsets.top;
+         mContentInsetRight = contentInsets.right;
+         mContentInsetBottom = contentInsets.bottom;
++        TvPlaybackClock.position(mClock, contentInsets.top, contentInsets.right, isPlaybackTv());
+         mControlBarHeight = (mNavigationBarShowing || mIsGestureAreaShowing ? getControlBarContentHeight() : 0);
+     }
+ 
+@@ -924,6 +909,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+         mPlayerView.removeView(mControllerView);
+         mControllerView = null;
+         mControllerViewLeft=null;
++        mClock = null;
+         mControllerViewRight=null;
+         sControlBarView = null;
+         sControlBarMaxHeight = 0;
+@@ -1031,9 +1017,6 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+                 setVisibility(mControlBar2, show, true);
+             }
+ 
+-            if (mClock!=null) {
+-                setVisibility(mClock, show && !splitView, true);
+-            }
+ 
+             if (show) {
+                 setProgress();
+@@ -1047,6 +1030,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+                 mOnControlBarVisibilityListener.onControlBarVisibilityChanged(show);
+             }
+         }
++        updateClockVisibility();
+     }
+ 
+     private void showVolumeBar(boolean show) {
+@@ -1427,7 +1411,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+ 
+                 // Phone/tablet UI: the end time goes next to the title ("Ends 21:16"), the seek bar
+                 // keeps the plain remaining time. Leanback devices show it in the clock instead.
+-                boolean isLeanback = mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
++                boolean isLeanback = isPlaybackTv();
+                 String endClockText = null;
+                 if (!isLeanback && remaining > 0 && Player.sPlayer != null && (Player.sPlayer.isPlaying() || Player.sPlayer.isPaused())) {
+                     float speed = PlayerService.sPlayerService != null ? PlayerService.sPlayerService.getAudioSpeed() : 1.0f;
+@@ -3063,7 +3047,8 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+         }
+         else{   
+            setNormalMode();
+-        }   
++        }
++        updateClockVisibility();
+     }
+ 
+     public void showTVMenu(boolean show){
+@@ -3083,9 +3068,6 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             else if (show && isTVMenuDisplayed) {
+                 mTVMenuAdapter.refocus();
+             }
+-            if (mClock!=null) {
+-                setVisibility(mClock, show && !splitView, true);
+-            }
+         }
+         if(mTVMenuView2!=null){  
+             mTVMenuView2.setVisibility(show&&splitView?View.VISIBLE:View.GONE);
+@@ -3099,6 +3081,8 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             dismissTVCardDialog(true);
+         }
+         isTVMenuDisplayed=show;
++        updateClockVisibility();
++        if (show) updateClock();
+     }
+ 
+     private boolean dismissTVCardDialog() {
+@@ -3156,25 +3140,23 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+         return mDateFormat;
+     }
+ 
++    private boolean isPlaybackTv() {
++        return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || TVUtils.isTV(mContext);
++    }
++
++    private void updateClockVisibility() {
++        TvPlaybackClock.setControlsVisible(mClock,
++                !mIsStopped && mControlBar != null && mControlBar.getVisibility() == View.VISIBLE,
++                !mIsStopped && isTVMenuDisplayed && mTVMenuView != null, splitView);
++    }
++
+     public void updateClock() {
+-        if (mClock != null) {
+-            long now = System.currentTimeMillis();
+-            String currentClockText = getDateFormat().format(new Date(now));
+-            if (Player.sPlayer != null && (Player.sPlayer.isPlaying() || Player.sPlayer.isPaused())) {
+-                int duration = Player.sPlayer.getDuration();
+-                int position = Player.sPlayer.getCurrentPosition();
+-                float speed = PlayerService.sPlayerService != null ? PlayerService.sPlayerService.getAudioSpeed() : 1.0f;
+-                if (speed <= 0f) speed = 1.0f;
+-
+-                if (duration > 0 && duration > position) {
+-                    long remainingMs = (long) ((duration - position) / speed);
+-                    String endClockText = getDateFormat().format(new Date(now + remainingMs));
+-                    mClock.setText(Clock.formatTimeWithArrow(currentClockText, endClockText));
+-                    return;
+-                }
+-            }
+-            mClock.setText(currentClockText);
+-        }
++        if (mClock == null) return;
++        Player player = Player.sPlayer;
++        boolean active = player != null && (player.isPlaying() || player.isPaused());
++        float speed = PlayerService.sPlayerService != null ? PlayerService.sPlayerService.getAudioSpeed() : 1.0f;
++        mClock.setText(TvPlaybackClock.label(getDateFormat(), System.currentTimeMillis(),
++                active ? player.getDuration() : 0, active ? player.getCurrentPosition() : 0, speed, active));
+     }
+ 
+     private View mUnlockInstructions;
+diff --git a/src/main/java/com/archos/mediacenter/video/player/TvPlaybackClock.java b/src/main/java/com/archos/mediacenter/video/player/TvPlaybackClock.java
+new file mode 100644
+index 0000000..4a8b1a1
+--- /dev/null
++++ b/src/main/java/com/archos/mediacenter/video/player/TvPlaybackClock.java
+@@ -0,0 +1,65 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++package com.archos.mediacenter.video.player;
++
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.view.LayoutInflater;
++import android.view.View;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++
++import com.archos.mediacenter.video.R;
++import com.archos.mediacenter.video.leanback.overlay.Clock;
++
++import java.text.DateFormat;
++import java.util.Date;
++
++/** Position the playback clock independently of the video surface and bottom bar. */
++final class TvPlaybackClock {
++    private TvPlaybackClock() {}
++
++    static TextView attach(View controller, boolean enabled) {
++        if (!enabled || !(controller instanceof RelativeLayout layout)) return null;
++        TextView clock = layout.findViewById(R.id.clock);
++        if (clock == null) {
++            LayoutInflater.from(layout.getContext()).inflate(R.layout.clock, layout, true);
++            clock = layout.findViewById(R.id.clock);
++            if (clock == null) return null;
++        }
++        clock.setShadowLayer(2, 0, 0, Color.BLACK);
++        clock.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
++        clock.setTextColor(Color.WHITE);
++        clock.bringToFront();
++        clock.setVisibility(View.GONE);
++        return clock;
++    }
++
++    static void position(TextView clock, int topInset, int rightInset, boolean tvSafeArea) {
++        if (clock == null || !(clock.getParent() instanceof View parent)
++                || !(clock.getLayoutParams() instanceof RelativeLayout.LayoutParams params)) return;
++        float density = clock.getResources().getDisplayMetrics().density;
++        int top = Math.max(0, topInset) + Math.round(4 * density);
++        int end = Math.max(0, rightInset) + Math.round(8 * density);
++        if (tvSafeArea) {
++            top = Math.max(top, Math.max(Math.round(16 * density), Math.round(parent.getHeight() * .05f)));
++            end = Math.max(end, Math.max(Math.round(24 * density), Math.round(parent.getWidth() * .05f)));
++        }
++        if (params.topMargin != top || params.getMarginEnd() != end) {
++            params.topMargin = top;
++            params.setMarginEnd(end);
++            clock.setLayoutParams(params);
++        }
++    }
++
++    static void setControlsVisible(TextView clock, boolean controls, boolean menu, boolean split) {
++        if (clock != null) clock.setVisibility(!split && (controls || menu) ? View.VISIBLE : View.GONE);
++    }
++
++    static String label(DateFormat format, long now, int duration, int position, float speed, boolean active) {
++        String current = format.format(new Date(now));
++        if (!active || duration <= 0 || position >= duration) return current;
++        if (Float.isNaN(speed) || Float.isInfinite(speed) || speed <= 0f) speed = 1f;
++        long remaining = (long) ((duration - (long) Math.max(0, position)) / (double) speed);
++        return Clock.formatTimeWithArrow(current, format.format(new Date(now + remaining)));
++    }
++}
+diff --git a/src/test/java/com/archos/mediacenter/video/player/TvPlaybackClockApi28Test.java b/src/test/java/com/archos/mediacenter/video/player/TvPlaybackClockApi28Test.java
+new file mode 100644
+index 0000000..bbb0de8
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/player/TvPlaybackClockApi28Test.java
+@@ -0,0 +1,81 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++package com.archos.mediacenter.video.player;
++
++import static org.junit.Assert.*;
++
++import android.app.Activity;
++import android.app.Application;
++import android.view.LayoutInflater;
++import android.view.View;
++import android.widget.RelativeLayout;
++import android.widget.TextView;
++import com.archos.mediacenter.video.R;
++
++import java.text.SimpleDateFormat;
++import java.util.Locale;
++import java.util.TimeZone;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.Robolectric;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.Config;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 28, application = Application.class)
++public class TvPlaybackClockApi28Test {
++    @Test @Config(qualifiers = "sw360dp-land")
++    public void installsClockInFallbackControllerAndLeavesPhoneAlone() {
++        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        RelativeLayout layout = (RelativeLayout) LayoutInflater.from(activity)
++                .inflate(R.layout.player_controller_inside, null);
++        assertNull(layout.findViewById(R.id.clock));
++        assertNull(TvPlaybackClock.attach(layout, false));
++        TextView clock = TvPlaybackClock.attach(layout, true);
++        assertNotNull(clock);
++        assertSame(clock, layout.findViewById(R.id.clock));
++        assertEquals(View.GONE, clock.getVisibility());
++        int count = layout.getChildCount();
++        assertSame(clock, TvPlaybackClock.attach(layout, true));
++        assertEquals(count, layout.getChildCount());
++    }
++
++    @Test @Config(qualifiers = "sw540dp-land-notouch-mdpi")
++    public void reusesTvClockAndKeepsItInsideSafeArea() {
++        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        RelativeLayout layout = (RelativeLayout) LayoutInflater.from(activity)
++                .inflate(R.layout.player_controller_inside, null);
++        TextView existing = layout.findViewById(R.id.clock);
++        assertNotNull(existing);
++        assertSame(existing, TvPlaybackClock.attach(layout, true));
++        layout.layout(0, 0, 960, 540);
++        TvPlaybackClock.position(existing, 0, 0, true);
++        RelativeLayout.LayoutParams p = (RelativeLayout.LayoutParams) existing.getLayoutParams();
++        assertEquals(27, p.topMargin);
++        assertEquals(48, p.getMarginEnd());
++        TvPlaybackClock.position(existing, 40, 60, true);
++        assertEquals(44, p.topMargin);
++        assertEquals(68, p.getMarginEnd());
++    }
++
++    @Test public void clockFollowsEitherControlSurfaceButNeverSplitPlayback() {
++        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        TextView clock = new TextView(activity);
++        for (int i = 0; i < 8; i++) {
++            boolean controls = (i & 1) != 0, menu = (i & 2) != 0, split = (i & 4) != 0;
++            TvPlaybackClock.setControlsVisible(clock, controls, menu, split);
++            assertEquals(!split && (controls || menu) ? View.VISIBLE : View.GONE, clock.getVisibility());
++        }
++    }
++
++    @Test public void endTimeUsesSpeedAndFallsBackToClockForUnknownDuration() {
++        SimpleDateFormat f = new SimpleDateFormat("HH:mm", Locale.ROOT);
++        f.setTimeZone(TimeZone.getTimeZone("UTC"));
++        long now = 23 * 3_600_000L + 50 * 60_000L;
++        assertTrue(TvPlaybackClock.label(f, now, 3_600_000, 1_200_000, 2f, true).contains("00:10"));
++        assertTrue(TvPlaybackClock.label(f, now, 3_600_000, 1_200_000, Float.NaN, true).contains("00:30"));
++        assertEquals("23:50", TvPlaybackClock.label(f, now, 0, 0, 1f, true));
++        assertEquals("23:50", TvPlaybackClock.label(f, now, 1000, 1000, 1f, true));
++        assertEquals("23:50", TvPlaybackClock.label(f, now, 1_200_000, 0, 1f, false));
++    }
++}

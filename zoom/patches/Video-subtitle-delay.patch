@@ -1,0 +1,448 @@
+diff --git a/res/layout/subtitle_delay_picker_dialog.xml b/res/layout/subtitle_delay_picker_dialog.xml
+index 32b95b5..6f466a9 100644
+--- a/res/layout/subtitle_delay_picker_dialog.xml
++++ b/res/layout/subtitle_delay_picker_dialog.xml
+@@ -29,6 +29,11 @@
+         android:layout_gravity="center_horizontal"
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content" />
++    <CheckBox
++        android:id="@+id/save_setting"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:text="@string/keep_setting" />
+     <!-- simple listDivider, should be using current Theme -->
+     <ImageView
+         android:layout_width="fill_parent"
+diff --git a/res/values-zh-rCN/strings.xml b/res/values-zh-rCN/strings.xml
+index 0c99647..3e77fab 100644
+--- a/res/values-zh-rCN/strings.xml
++++ b/res/values-zh-rCN/strings.xml
+@@ -573,6 +573,8 @@
+     <string name="notifications_alerts">仅通知提醒</string>
+     <string name="notifications_none">没有通知</string>
+     <string name="pref_format_mode_title">格式</string>
++    <string name="video_manual_zoom_idle">手动缩放 %1$d%% · 确认启用</string>
++    <string name="video_manual_zoom_active">手动缩放 %1$d%% · ←/→ 调节 · 确认重置</string>
+     <string name="format_fullscreen">全屏</string>
+     <string name="format_optimized">优化</string>
+     <string name="format_original">原始比例</string>
+diff --git a/res/values-zh-rTW/strings.xml b/res/values-zh-rTW/strings.xml
+index 538fbde..e8189c5 100644
+--- a/res/values-zh-rTW/strings.xml
++++ b/res/values-zh-rTW/strings.xml
+@@ -509,6 +509,8 @@
+     <string name="notifications_alerts">僅通知提醒</string>
+     <string name="notifications_none">沒有通知</string>
+     <string name="pref_format_mode_title">格式</string>
++    <string name="video_manual_zoom_idle">手動縮放 %1$d%% · 確認啟用</string>
++    <string name="video_manual_zoom_active">手動縮放 %1$d%% · ←/→ 調整 · 確認重設</string>
+     <string name="format_fullscreen">全螢幕</string>
+     <string name="format_optimized">最佳化</string>
+     <string name="format_original">原始</string>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 1e56664..1f25688 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -647,6 +647,8 @@
+     <string name="notifications_none">No notifications</string>
+ 
+     <string name="pref_format_mode_title">Format</string>
++    <string name="video_manual_zoom_idle">Manual zoom %1$d%% · OK: select</string>
++    <string name="video_manual_zoom_active">Manual zoom %1$d%% · ←/→ · OK: reset</string>
+     <string name="format_fullscreen">Fullscreen</string>
+     <string name="format_optimized">Optimized</string>
+     <string name="format_original">Original</string>
+diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+index 11eb369..2e8c6ff 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
++++ b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+@@ -1881,11 +1881,19 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+                 if (v instanceof TVMenuItem) {
+                     tvmenu.unCheckAll();
+                     ((TVMenuItem) v).setChecked(true);
+-                    PlayerActivity.this.onDelayChange(null, mVideoInfo.subtitleDelay, tvmenu.getItemPostion(v) - 3);
++                    PlayerActivity.this.onDelayChange(null, null, tvmenu.getItemPostion(v) - 3);
+                 }
+             }
+         });
+-        tvPicker.init(mVideoInfo.subtitleDelay, new SubtitleDelayPickerAbstract.OnDelayChangedListener() {
++        // Keep this row after the ratios so their existing positions remain unchanged.
++        final TVMenuItem keepDelay = tvmenu.createAndAddTVSwitchableMenuItem(getString(R.string.keep_setting),
++                SubtitleDelayPreference.isEnabled(mPreferences));
++        keepDelay.setOnClickListener(v -> {
++            boolean keep = !SubtitleDelayPreference.isEnabled(mPreferences);
++            setKeepSubtitleDelay(keep);
++            keepDelay.setChecked(keep);
++        });
++        tvPicker.init(getCurrentSubtitleDelay(), new SubtitleDelayPickerAbstract.OnDelayChangedListener() {
+             @Override
+             public void onDelayChanged(SubtitleDelayPickerAbstract view, int delay) {
+                 PlayerActivity.this.onDelayChange(null, delay, mVideoInfo.subtitleRatio);
+@@ -3444,10 +3452,12 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+                 if (track == null)
+                     return;
+                 boolean hasRatio = track.isExternal;
+-                mDialog = new SubtitleDelayPickerDialog(this, this, mVideoInfo.subtitleDelay, mVideoInfo.subtitleRatio, hasRatio);
++                SubtitleDelayPickerDialog subtitleDelayPickerDialog = new SubtitleDelayPickerDialog(
++                        this, this, getCurrentSubtitleDelay(), mVideoInfo.subtitleRatio, hasRatio);
++                subtitleDelayPickerDialog.setKeepSetting(SubtitleDelayPreference.isEnabled(mPreferences),
++                        (button, keep) -> setKeepSubtitleDelay(keep));
++                mDialog = subtitleDelayPickerDialog;
+                 mPlayerController.hide();
+-                SubtitleDelayPickerDialog subtitleDelayPickerDialog = (SubtitleDelayPickerDialog) mDialog;
+-                subtitleDelayPickerDialog.updateDelay(mVideoInfo.subtitleDelay);
+                 break;
+             case DIALOG_SUBTITLE_SETTINGS:
+                 mDialog = new SubtitleSettingsDialog(this, mSubtitleManager);
+@@ -4022,19 +4032,39 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+         return msgBuilder.toString();
+     }
+ 
++    private int getCurrentSubtitleDelay() {
++        int fileDelay = mVideoInfo != null ? mVideoInfo.subtitleDelay : 0;
++        PlayerService service = PlayerService.sPlayerService;
++        return service != null ? service.getEffectiveSubtitleDelay(fileDelay)
++                : SubtitleDelayPreference.resolve(mPreferences, fileDelay);
++    }
++
++    private void setKeepSubtitleDelay(boolean keep) {
++        int currentDelay = getCurrentSubtitleDelay();
++        PlayerService service = PlayerService.sPlayerService;
++        if (service != null) service.setKeepSubtitleDelay(keep, currentDelay);
++        else SubtitleDelayPreference.setEnabled(mPreferences, keep, currentDelay);
++    }
++
+     /* SubtitleDelayPickerDialog.OnDelayChangeListener */
+-    public void onDelayChange(SubtitleDelayPickerAbstract view, int delay, int ratio) {
+-        boolean delayChanged = delay != mVideoInfo.subtitleDelay;
+-        boolean ratioChanged = ratio != mVideoInfo.subtitleRatio;
+-        mVideoInfo.subtitleDelay = delay;
+-        mVideoInfo.subtitleRatio = ratio;
+-        if (delayChanged || ratioChanged) {
+-            mPlayer.setSubtitleDelay(mVideoInfo.subtitleDelay);
+-            mPlayer.setSubtitleRatio(mVideoInfo.subtitleRatio);
+-            // Save the subtitle delay and ratio to the database for persistence across resume
+-            persistVideoInfo();
+-            if (log.isDebugEnabled()) log.debug("onDelayChange: saved subtitleDelay={} subtitleRatio={} to database", mVideoInfo.subtitleDelay, mVideoInfo.subtitleRatio);
++    public void onDelayChange(SubtitleDelayPickerAbstract view, Integer editedDelay, int ratio) {
++        if (mVideoInfo == null || mPlayer == null) return;
++        boolean persistFile = false;
++        if (editedDelay != null && editedDelay != getCurrentSubtitleDelay()) {
++            PlayerService service = PlayerService.sPlayerService;
++            if (service != null) service.clearTemporarySubtitleDelay();
++            if (!SubtitleDelayPreference.saveIfEnabled(mPreferences, editedDelay)) {
++                mVideoInfo.subtitleDelay = editedDelay;
++                persistFile = true;
++            }
++            mPlayer.setSubtitleDelay(editedDelay);
+         }
++        if (ratio != mVideoInfo.subtitleRatio) {
++            mVideoInfo.subtitleRatio = ratio;
++            mPlayer.setSubtitleRatio(ratio);
++            persistFile = true;
++        }
++        if (persistFile) persistVideoInfo();
+     }
+ 
+     /* AudioDelayPickerDialog.OnAudioDelayChangeListener */
+@@ -4237,10 +4267,10 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+     }
+ 
+     public void setSubtitleDelay(int delay) {
+-        if (mSubtitleInfoController.getTrackCount() > 1) {
+-            mVideoInfo.subtitleDelay += delay;
+-            mPlayer.setSubtitleDelay(mVideoInfo.subtitleDelay);
+-            mPlayerController.updateToast("Subtitle delay: " + mVideoInfo.subtitleDelay + "ms");
++        if (mVideoInfo != null && mSubtitleInfoController.getTrackCount() > 1) {
++            int newDelay = getCurrentSubtitleDelay() + delay;
++            onDelayChange(null, newDelay, mVideoInfo.subtitleRatio);
++            mPlayerController.updateToast("Subtitle delay: " + newDelay + "ms");
+         }
+     }
+ 
+diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerService.java b/src/main/java/com/archos/mediacenter/video/player/PlayerService.java
+index e467c71..f3133f2 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/PlayerService.java
++++ b/src/main/java/com/archos/mediacenter/video/player/PlayerService.java
+@@ -203,6 +203,8 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+         private int lastKnownPositionMs = LAST_POSITION_UNKNOWN;
+         private boolean completed;
+         private boolean startPositionApplied;
++        // Turning off Keep setting affects future videos, not the current preview.
++        private Integer temporarySubtitleDelay;
+         private String watchSession;
+         private boolean played;
+         private boolean seeking;
+@@ -224,6 +226,7 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+             lastKnownPositionMs = LAST_POSITION_UNKNOWN;
+             completed = false;
+             startPositionApplied = false;
++            temporarySubtitleDelay = null;
+         }
+ 
+         private void setCandidate(ResumeSource source, int positionMs) {
+@@ -2327,6 +2330,19 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+         }
+     }
+ 
++    int getEffectiveSubtitleDelay(int fileDelay) {
++        return SubtitleDelayPreference.resolve(mPreferences, fileDelay, mPlaybackSession.temporarySubtitleDelay);
++    }
++
++    void setKeepSubtitleDelay(boolean enabled, int currentDelay) {
++        mPlaybackSession.temporarySubtitleDelay = enabled ? null : currentDelay;
++        SubtitleDelayPreference.setEnabled(mPreferences, enabled, currentDelay);
++    }
++
++    void clearTemporarySubtitleDelay() {
++        mPlaybackSession.temporarySubtitleDelay = null;
++    }
++
+     @Override
+     public void onSubtitleMetadataUpdated(VideoMetadata vMetadata, int newSubtitleTrack) {
+         // note: if mIsPreparingSubs = true, onSubtitleMetadataUpdated can be called even if in not final state
+@@ -2554,8 +2570,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+                 } else {
+                     if (log.isDebugEnabled()) log.debug("onSubtitleMetadataUpdated: setSubtitleTrack done to track {}", mVideoInfo.subtitleTrack);
+                 }
+-                if (log.isDebugEnabled()) log.debug("onSubtitleMetadataUpdated: subtitleDelay = {}", mVideoInfo.subtitleDelay);
+-                mPlayer.setSubtitleDelay(mVideoInfo.subtitleDelay);
++                int effectiveDelay = getEffectiveSubtitleDelay(mVideoInfo.subtitleDelay);
++                if (log.isDebugEnabled()) log.debug("onSubtitleMetadataUpdated: subtitleDelay = {}", effectiveDelay);
++                mPlayer.setSubtitleDelay(effectiveDelay);
+                 if (mVideoInfo.subtitleRatio >= 0) {
+                     mPlayer.setSubtitleRatio(mVideoInfo.subtitleRatio);
+                 }
+diff --git a/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialog.java b/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialog.java
+index 19f58b2..d5d4ac6 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialog.java
++++ b/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialog.java
+@@ -29,6 +29,8 @@ import android.view.WindowManager;
+ import android.widget.AdapterView;
+ import android.widget.AdapterView.OnItemSelectedListener;
+ import android.widget.ArrayAdapter;
++import android.widget.CheckBox;
++import android.widget.CompoundButton;
+ import android.widget.Spinner;
+ 
+ import androidx.appcompat.app.AlertDialog;
+@@ -51,7 +53,9 @@ public class SubtitleDelayPickerDialog extends AlertDialog implements OnClickLis
+     private final SubtitleDelayPickerAbstract mSubtitleDelayPicker;
+     private final OnDelayChangeListener mCallBack;
+     private final Context mContext;
+-    private int mRatio = 0;
++    private int mRatio;
++    private boolean mDelayEdited;
++    private final CheckBox mKeepSetting;
+ 
+     private final Handler mHandler = new Handler(Looper.getMainLooper()) {
+         @Override
+@@ -83,6 +87,8 @@ public class SubtitleDelayPickerDialog extends AlertDialog implements OnClickLis
+         setView(view);
+         mSubtitleDelayPicker = (SubtitleDelayPickerAbstract) view.findViewById(R.id.subtitleDelayPicker);
+         mSubtitleDelayPicker.init(delay, this);
++        mKeepSetting = (CheckBox) view.findViewById(R.id.save_setting);
++        mRatio = ratio;
+         // Setup Spinner
+         Spinner sp = (Spinner) view.findViewById(R.id.subtitle_delay_ratio_spinner);
+         ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
+@@ -98,32 +104,39 @@ public class SubtitleDelayPickerDialog extends AlertDialog implements OnClickLis
+         setCanceledOnTouchOutside(true);
+     }
+ 
++    void setKeepSetting(boolean checked, CompoundButton.OnCheckedChangeListener listener) {
++        mKeepSetting.setChecked(checked);
++        mKeepSetting.setOnCheckedChangeListener((button, keep) -> {
++            // Apply real pending picker edits under the old setting before switching.
++            dispatchChanges();
++            listener.onCheckedChanged(button, keep);
++        });
++    }
++
++    private void dispatchChanges() {
++        Integer editedDelay = mDelayEdited ? mSubtitleDelayPicker.getDelay() : null;
++        mDelayEdited = false;
++        if (mCallBack != null)
++            mCallBack.onDelayChange(mSubtitleDelayPicker, editedDelay, mRatio);
++    }
++
+     /*package*/ public void handleMessage(Message msg) {
+-        switch(msg.what) {
+-            case CHANGE_DELAY:
+-                if (mCallBack != null) {
+-                    mCallBack.onDelayChange(mSubtitleDelayPicker, mSubtitleDelayPicker.getDelay(), mRatio);
+-                }
+-            break;
+-        }
++        if (msg.what == CHANGE_DELAY) dispatchChanges();
+     }
+ 
+     @Override
+     public void onStop() {
+         super.onStop();
+         mHandler.removeCallbacksAndMessages(null);
+-        if (mCallBack != null) {
+-            mCallBack.onDelayChange(mSubtitleDelayPicker, mSubtitleDelayPicker.getDelay(), mRatio);
+-        }
++        dispatchChanges();
+     }
+ 
+     public void onClick(DialogInterface dialog, int which) {
+-        if (mCallBack != null) {
+-            mCallBack.onDelayChange(mSubtitleDelayPicker, mSubtitleDelayPicker.getDelay(), mRatio);
+-        }
++        dispatchChanges();
+     }
+ 
+     public void onDelayChanged(SubtitleDelayPickerAbstract view, int delay) {
++        mDelayEdited = true;
+         updateTitle(delay);
+         mHandler.removeMessages(CHANGE_DELAY);
+         Message msg = mHandler.obtainMessage(CHANGE_DELAY);
+diff --git a/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialogInterface.java b/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialogInterface.java
+index d7ed2e4..26f63b8 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialogInterface.java
++++ b/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPickerDialogInterface.java
+@@ -27,7 +27,7 @@ public interface SubtitleDelayPickerDialogInterface {
+ 
+    
+        public interface OnDelayChangeListener {
+-           void onDelayChange(SubtitleDelayPickerAbstract mSubtitleDelayPicker, int delay, int ratio);
++           void onDelayChange(SubtitleDelayPickerAbstract mSubtitleDelayPicker, Integer editedDelay, int ratio);
+        }
+        void handleMessage(Message msg);
+        public void onStop();
+diff --git a/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPreference.java b/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPreference.java
+new file mode 100644
+index 0000000..1db2b5e
+--- /dev/null
++++ b/src/main/java/com/archos/mediacenter/video/player/SubtitleDelayPreference.java
+@@ -0,0 +1,38 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++package com.archos.mediacenter.video.player;
++
++import android.content.SharedPreferences;
++
++/** App-wide subtitle offset, separate from each video's existing database value. */
++final class SubtitleDelayPreference {
++    private static final String KEY_ENABLED = "player_pref_keep_subtitle_delay";
++    private static final String KEY_DELAY = "player_pref_saved_subtitle_delay_ms";
++
++    private SubtitleDelayPreference() {}
++
++    static boolean isEnabled(SharedPreferences preferences) {
++        return preferences.getBoolean(KEY_ENABLED, true);
++    }
++
++    static int resolve(SharedPreferences preferences, int fileDelay) {
++        return resolve(preferences, fileDelay, null);
++    }
++
++    static int resolve(SharedPreferences preferences, int fileDelay, Integer sessionDelay) {
++        if (isEnabled(preferences)) return preferences.getInt(KEY_DELAY, fileDelay);
++        return sessionDelay != null ? sessionDelay : fileDelay;
++    }
++
++    static boolean saveIfEnabled(SharedPreferences preferences, int delay) {
++        if (!isEnabled(preferences)) return false;
++        preferences.edit().putInt(KEY_DELAY, delay).apply();
++        return true;
++    }
++
++    static void setEnabled(SharedPreferences preferences, boolean enabled, int currentDelay) {
++        SharedPreferences.Editor editor = preferences.edit().putBoolean(KEY_ENABLED, enabled);
++        if (enabled) editor.putInt(KEY_DELAY, currentDelay);
++        else editor.remove(KEY_DELAY);
++        editor.apply();
++    }
++}
+diff --git a/test/SubtitleDelayPreferenceTest.java b/test/SubtitleDelayPreferenceTest.java
+new file mode 100644
+index 0000000..8ef7228
+--- /dev/null
++++ b/test/SubtitleDelayPreferenceTest.java
+@@ -0,0 +1,83 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++package com.archos.mediacenter.video.player;
++
++import android.content.SharedPreferences;
++
++import java.lang.reflect.Proxy;
++import java.util.HashMap;
++import java.util.Map;
++
++/** Standalone test; only the SharedPreferences storage interface is faked. */
++public final class SubtitleDelayPreferenceTest {
++    public static void main(String[] args) {
++        Store store = new Store();
++        SharedPreferences prefs = store.open();
++        check(SubtitleDelayPreference.isEnabled(prefs), "memory enabled by default");
++        check(SubtitleDelayPreference.resolve(prefs, -180) == -180, "fallback to file value");
++        check(store.writes == 0, "opening/reading must not persist a value");
++
++        check(SubtitleDelayPreference.saveIfEnabled(prefs, 240), "save positive offset");
++        check(SubtitleDelayPreference.resolve(store.open(), -180) == 240, "restore positive offset");
++        check(SubtitleDelayPreference.saveIfEnabled(prefs, -320), "save negative offset");
++        check(SubtitleDelayPreference.resolve(store.open(), 800) == -320, "restore negative offset");
++        check(SubtitleDelayPreference.saveIfEnabled(prefs, 0), "explicitly save neutral offset");
++        check(SubtitleDelayPreference.resolve(store.open(), -180) == 0, "zero is not a missing value");
++
++        SubtitleDelayPreference.setEnabled(prefs, false, 0);
++        int writesAfterDisable = store.writes;
++        check(!SubtitleDelayPreference.saveIfEnabled(prefs, 900), "local edit must bypass global memory");
++        check(store.writes == writesAfterDisable, "disabled edits must not overwrite global memory");
++        check(SubtitleDelayPreference.resolve(store.open(), -180, 0) == 0, "toggle off keeps current session including zero");
++        check(SubtitleDelayPreference.resolve(store.open(), -180, -375) == -375, "metadata refresh keeps disabled current session");
++        check(SubtitleDelayPreference.resolve(store.open(), -180) == -180, "next playback restores file fallback");
++        check(store.values.size() == 1, "turning memory off removed the global delay");
++        SubtitleDelayPreference.setEnabled(prefs, true, -135);
++        check(SubtitleDelayPreference.resolve(store.open(), 1000) == -135, "reenabling captures current exact offset");
++        System.out.println("Subtitle delay positive/negative/reset, restore, local fallback and write guards passed");
++    }
++
++    private static void check(boolean condition, String description) {
++        if (!condition) throw new AssertionError(description);
++    }
++
++    private static final class Store {
++        private final Map<String, Object> values = new HashMap<>();
++        private int writes;
++
++        SharedPreferences open() {
++            return (SharedPreferences) Proxy.newProxyInstance(getClass().getClassLoader(),
++                    new Class<?>[]{SharedPreferences.class}, (proxy, method, args) ->
++                    switch (method.getName()) {
++                        case "getBoolean", "getInt" -> values.getOrDefault((String) args[0], args[1]);
++                        case "contains" -> values.containsKey((String) args[0]);
++                        case "edit" -> editor();
++                        default -> throw new AssertionError(method);
++                    });
++        }
++
++        SharedPreferences.Editor editor() {
++            Map<String, Object> pending = new HashMap<>();
++            return (SharedPreferences.Editor) Proxy.newProxyInstance(getClass().getClassLoader(),
++                    new Class<?>[]{SharedPreferences.Editor.class}, (proxy, method, args) ->
++                    switch (method.getName()) {
++                        case "putBoolean", "putInt" -> {
++                            pending.put((String) args[0], args[1]);
++                            yield proxy;
++                        }
++                        case "remove" -> {
++                            pending.put((String) args[0], null);
++                            yield proxy;
++                        }
++                        case "apply" -> {
++                            pending.forEach((key, value) -> {
++                                if (value == null) values.remove(key);
++                                else values.put(key, value);
++                            });
++                            writes++;
++                            yield null;
++                        }
++                        default -> throw new AssertionError(method);
++                    });
++        }
++    }
++}

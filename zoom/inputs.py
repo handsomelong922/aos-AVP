@@ -9,13 +9,13 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 BASE = "https://github.com/nova-video-player"
-VERSION = "v6.6.6"
-MANIFEST_SHA = "13232f2249d8753945c2eb33680f54ff48cb1d856ee94e37d645c01838e44647"
+VERSION = "v6.6.8"
+MANIFEST_SHA = "aac6c19dd958197b06f46791892752a62068265460fcd9cff6f13104bd1ccf59"
 SOURCE = {"AVP": "aos-AVP", "Video": "aos-Video", "MediaLib": "aos-MediaLib",
           "FileCoreLibrary": "aos-FileCoreLibrary"}
 APK_HASH = {
-    "armeabi-v7a": "b01d33e02e3a049b97036484e5b574a32b4bb306ed65b5ea0fc4e3547dfaadea",
-    "arm64-v8a": "ad7caf96b407e5c941fc7fec949d248e87b6b2a62d8b2012a547da02f854553e",
+    "armeabi-v7a": "201f1e1e978f90591cac6c0254e7e289356b744be8bf33e9b3795194dda8fb11",
+    "arm64-v8a": "fc8e9835805b78a46cec212df47c8cfd7c6253e7b23508ece9e8cd3c6e56f963",
 }
 DEPENDENCY_LIBS = {"libsentry.so", "libsentry-android.so"}
 
@@ -95,7 +95,7 @@ def prepare(root, work):
         run(*git, "-c", "core.hooksPath=/dev/null", "checkout", "--quiet", "--detach", "FETCH_HEAD")
         require(run(*git, "rev-parse", "HEAD") == rev, f"Wrong source at {directory}")
     for abi, expected in APK_HASH.items():
-        name = f"org.courville.nova-2676333-6.6.6-20261127.2019-{abi}-release.apk"
+        name = f"org.courville.nova-2676514-6.6.8-20261129.2225-{abi}-release.apk"
         dest = work / f"{abi}-official.apk"
         run("curl", "--proto", "=https", "--proto-redir", "=https", "-fsSL", "--retry", "3",
             "--max-time", "300", "-o", str(dest), f"{BASE}/aos-AVP/releases/download/{VERSION}/{name}")

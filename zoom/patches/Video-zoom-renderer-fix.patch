@@ -71,10 +71,10 @@ index 0000000..2b196d8
 +    }
 +}
 diff --git a/src/main/java/com/archos/mediacenter/video/player/Player.java b/src/main/java/com/archos/mediacenter/video/player/Player.java
-index 3e3c387..d9664ba 100644
+index 8010351..c945022 100644
 --- a/src/main/java/com/archos/mediacenter/video/player/Player.java
 +++ b/src/main/java/com/archos/mediacenter/video/player/Player.java
-@@ -145,6 +145,10 @@ public class Player implements IPlayerControl,
+@@ -149,6 +149,10 @@ public class Player implements IPlayerControl,
      private boolean mHasAudio;
      private boolean mPlaybackEnding;
      private SurfaceTexture mDisplayTexture;
@@ -85,7 +85,7 @@ index 3e3c387..d9664ba 100644
      private int mFocusEpoch;
      private AudioManager.OnAudioFocusChangeListener mFocusListener;
      private boolean mFocusGranted;
-@@ -447,6 +451,7 @@ public class Player implements IPlayerControl,
+@@ -472,6 +476,7 @@ public class Player implements IPlayerControl,
          mSurfaceHolder = null;
          mDisplayTexture = null;
          mVideoTexture = null;
@@ -93,7 +93,7 @@ index 3e3c387..d9664ba 100644
          mSurfaceController = surfaceController;
          if (mSurfaceController != null) {
              mSurfaceController.setTextureCallback(this);
-@@ -460,11 +465,45 @@ public class Player implements IPlayerControl,
+@@ -485,11 +490,45 @@ public class Player implements IPlayerControl,
          int target = mTargetState;
          saveUri();
          suspendForSurface();
@@ -141,7 +141,7 @@ index 3e3c387..d9664ba 100644
      public int getEffectType() {
          if (mEffectRenderer != null)
              return mEffectRenderer.getEffectType();
-@@ -479,13 +518,14 @@ public class Player implements IPlayerControl,
+@@ -504,13 +543,14 @@ public class Player implements IPlayerControl,
      
      public void setEffect(int type, int mode) {
          boolean needToSupportGLEffect = VideoEffect.openGLRequested(type);
@@ -157,7 +157,7 @@ index 3e3c387..d9664ba 100644
      }
  
      public int getUIMode() {
-@@ -497,6 +537,13 @@ public class Player implements IPlayerControl,
+@@ -522,6 +562,13 @@ public class Player implements IPlayerControl,
          if (mPlaybackEnding) return; // a delayed service/source callback must not revive this player
          stopPlayback();
          reset();
@@ -171,7 +171,7 @@ index 3e3c387..d9664ba 100644
          mMetadataReady = false;
          mHasAudio = false;
          mUri = uri;
-@@ -809,6 +856,35 @@ public class Player implements IPlayerControl,
+@@ -1000,6 +1047,35 @@ public class Player implements IPlayerControl,
      public boolean isTorrent(){
          return mIsTorrent;
      }
@@ -207,7 +207,7 @@ index 3e3c387..d9664ba 100644
      /* TextureView.SurfaceTextureListener */
      public void onSurfaceTextureUpdated(SurfaceTexture surface) {
          if (log.isDebugEnabled()) log.debug("CONFIG onSurfaceTextureUpdated");
-@@ -823,6 +899,7 @@ public class Player implements IPlayerControl,
+@@ -1014,6 +1090,7 @@ public class Player implements IPlayerControl,
  
      public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
          if (surface != mDisplayTexture) return true;
@@ -215,7 +215,7 @@ index 3e3c387..d9664ba 100644
          suspendForSurface();
          mDisplayTexture = null;
          mVideoTexture = null;
-@@ -886,6 +963,7 @@ public class Player implements IPlayerControl,
+@@ -1077,6 +1154,7 @@ public class Player implements IPlayerControl,
      public void surfaceCreated(SurfaceHolder holder)
      {
          if (log.isDebugEnabled()) log.debug("CONFIG surfaceCreated");
@@ -223,7 +223,7 @@ index 3e3c387..d9664ba 100644
          if (holder == mSurfaceHolder && mMediaPlayer != null) return;
          if (mDisplayTexture != null) onSurfaceTextureDestroyed(mDisplayTexture);
          mSurfaceHolder = holder;
-@@ -1285,6 +1363,19 @@ public class Player implements IPlayerControl,
+@@ -1476,6 +1554,19 @@ public class Player implements IPlayerControl,
                          Toast.LENGTH_LONG).show();
              }
              mVideoMetadata.setData(data);
@@ -243,7 +243,7 @@ index 3e3c387..d9664ba 100644
  
              if (mPlayerListener != null) {
                  if (data.has(IMediaPlayer.METADATA_KEY_NB_VIDEO_TRACK))
-@@ -1464,6 +1555,11 @@ public class Player implements IPlayerControl,
+@@ -1657,6 +1748,11 @@ public class Player implements IPlayerControl,
          mSurfaceController.setVideoSize(mVideoWidth, mVideoHeight, mVideoAspect);
          if (mEffectRenderer != null)
                  mEffectRenderer.setVideoSize(mVideoWidth, mVideoHeight, mVideoAspect);
@@ -255,7 +255,7 @@ index 3e3c387..d9664ba 100644
      }
  
      public void onVideoAspectChanged(IMediaPlayer mp, double aspect) {
-@@ -1544,6 +1640,15 @@ public class Player implements IPlayerControl,
+@@ -1737,6 +1833,15 @@ public class Player implements IPlayerControl,
  
      public boolean onError(IMediaPlayer mp, int errorCode, int errorQualCode, String msg) {
          if (mp != mMediaPlayer) return true;
@@ -272,10 +272,21 @@ index 3e3c387..d9664ba 100644
          mCurrentState = STATE_ERROR;
          mTargetState = STATE_ERROR;
 diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
-index 6432e4b..afa61b5 100644
+index 4c1d95d..d531c06 100644
 --- a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
 +++ b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
-@@ -1171,6 +1171,8 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+@@ -234,6 +234,10 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+     public static final String KEY_SUBTITLE_USE_MARGINS = "subtitle_use_margins";
+ 
+     private static final String KEY_PLAYER_FORMAT = "player_pref_format_key";
++    private static final String KEY_PLAYER_MANUAL_ZOOM_ACTIVE = "player_pref_manual_zoom_active";
++    private static final String KEY_PLAYER_MANUAL_ZOOM_PERCENT = "player_pref_manual_zoom_percent";
++    private boolean mRestoringZoom;
++    private static final int TV_FORMAT_OFFSET = 1; // first item is Zoom, not a format
+     private static final String KEY_PLAYER_AUTO_FORMAT = "player_pref_auto_format_key";
+     private static final String KEY_PLAYER_PROJECTOR_MODE = "player_projector_mode_key";
+     private static final String KEY_AUDIO_FILT = "pref_audio_filt_int_key"; // used to be "pref_audio_filt_key", containing a string
+@@ -1185,6 +1189,8 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
          if(isInPict)
              mWasInPictureInPicture = true;
          adjustSkipButtonForPiP(isInPict);
@@ -284,24 +295,104 @@ index 6432e4b..afa61b5 100644
      }
  
      @Override
-@@ -2499,6 +2501,7 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+@@ -2636,11 +2642,10 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+                                        getResources().getString( R.string.pref_format_mode_title));
+             final TVMenu tvmFormat = tma.createTVMenu();
  
-     private void applyManualZoom(int percent) {
-         mSurfaceController.setManualZoom(true, percent);
-+        if (mPlayer != null) mPlayer.updateManualZoomOutput();
-         mPreferences.edit()
-                 .putBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, true)
-                 .putInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, mSurfaceController.getManualZoomPercent())
-@@ -5045,6 +5048,7 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
-             editor.putString(KEY_PLAYER_AUTO_FORMAT, String.valueOf(autoFmt));
-             editor.putBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, false);
++            mZoomMenuItem = tvmFormat.createAndAddTVMenuItem(getString(R.string.zoom), false, false);
+             tvmFormat.setItems(R.array.pref_format_mode_entries, mSurfaceController.getCurrentFormat(), true);
+             mFormatMenu = tvmFormat;
+-            refreshFormatMenu();
+             tvmFormat.createAndAddSeparator();
+-            mZoomMenuItem = tvmFormat.createAndAddTVMenuItem(getString(R.string.zoom), false, false);
+             updateZoomMenuItem();
+             final View vZoom = mZoomMenuItem;
+             final View vPicInPic;
+@@ -2684,8 +2689,9 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+                         return;
+                     }
+                     if (v instanceof TVMenuItem) {
+-                        int which = tvmFormat.getItemPostion(v);
+-                        mSurfaceController.setVideoFormat(tvmFormat.getItemPostion(v));
++                        int which = tvmFormat.getItemPostion(v) - TV_FORMAT_OFFSET;
++                        if (which < 0 || which >= mSurfaceController.getMax()) return;
++                        mSurfaceController.setVideoFormat(which);
+                         tvmFormat.unCheckAll();
+                         ((TVMenuItem)v).setChecked(true);
+                     }
+@@ -5106,6 +5112,9 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
              editor.apply(); // commit is blocking .. avoid
-+            if (mPlayer != null) mPlayer.updateManualZoomOutput();
-             if (mRefreshTvFormatMenu != null) mRefreshTvFormatMenu.run();
              // Update the subtitle layout when the video format changes
              mSubtitleManager.updateSubtitleLayout();
++            if (mPlayer != null) mPlayer.updateManualZoomOutput();
++            if (isTVMode || TVUtils.isTV(PlayerActivity.this))
++                mPreferences.edit().putBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, false).apply();
+             // A format change also resets the zoom: refresh the zoom indicators, show the new format.
+             mPlayerController.updateFormat();
+             mPlayerController.showFormatOSD();
+@@ -5117,7 +5126,17 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+             if (log.isDebugEnabled()) log.debug("onZoomChanged: zoom={}", zoomPercent);
+             if (mPlayerController != null) mPlayerController.updateFormat();
+             updateZoomMenuItem();
+-            scheduleZoomSave();
++            if (mPlayer != null) mPlayer.updateManualZoomOutput();
++            if (!mRestoringZoom) {
++                if (isTVMode || TVUtils.isTV(PlayerActivity.this)) {
++                    SharedPreferences.Editor edit = mPreferences.edit()
++                            .putBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, zoomPercent != SurfaceController.ZOOM_DEFAULT_PERCENT);
++                    if (zoomPercent != SurfaceController.ZOOM_DEFAULT_PERCENT)
++                        edit.putInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, zoomPercent);
++                    edit.apply();
++                }
++                scheduleZoomSave();
++            }
+         }
+     };
+ 
+@@ -5128,13 +5147,21 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+ 
+     // Applies the format and zoom saved for this video, or the global format at 100% otherwise.
+     private void applySavedZoom(Uri uri) {
+-        VideoZoomStore.Entry entry = VideoZoomStore.get(this, uri);
+-        if (entry != null) {
+-            mSurfaceController.restoreVideoState(entry.format, entry.zoomPercent, entry.stretchWidthPercent, entry.stretchHeightPercent);
+-        } else {
+-            restoreGlobalVideoFormat();
++        mRestoringZoom = true;
++        try {
++            VideoZoomStore.Entry entry = VideoZoomStore.get(this, uri);
+             int none = SurfaceController.ZOOM_DEFAULT_PERCENT;
+-            mSurfaceController.restoreVideoState(mSurfaceController.getCurrentVideoFormat(), none, none, none);
++            boolean useRememberedTvZoom = (isTVMode || TVUtils.isTV(this))
++                    && mPreferences.getBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, false);
++            int ratio = useRememberedTvZoom ? mPreferences.getInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, none)
++                    : entry != null ? entry.zoomPercent : none;
++            if (entry == null) restoreGlobalVideoFormat();
++            int format = entry != null ? entry.format : mSurfaceController.getCurrentVideoFormat();
++            mSurfaceController.restoreVideoState(format, ratio,
++                    entry != null ? entry.stretchWidthPercent : none,
++                    entry != null ? entry.stretchHeightPercent : none);
++        } finally {
++            mRestoringZoom = false;
+         }
+     }
+ 
+@@ -5174,11 +5201,11 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+         int current = mSurfaceController.getCurrentFormat();
+         TVMenu slave = (TVMenu) mFormatMenu.getSlaveView();
+         for (int i = 0; i <= SurfaceController.VideoFormat.AUTO; i++) {
+-            View item = mFormatMenu.getItem(i);
++            View item = mFormatMenu.getItem(i + TV_FORMAT_OFFSET);
+             if (!(item instanceof TVMenuItem)) continue;
+             int visibility = i < max ? View.VISIBLE : View.GONE;
+             item.setVisibility(visibility);
+-            if (slave != null && slave.getItem(i) != null) slave.getItem(i).setVisibility(visibility);
++            if (slave != null && slave.getItem(i + TV_FORMAT_OFFSET) != null) slave.getItem(i + TV_FORMAT_OFFSET).setVisibility(visibility);
+             ((TVMenuItem) item).setChecked(i == current); // also updates the slave item
+         }
+     }
 diff --git a/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java b/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java
-index 9c86a87..229b254 100644
+index 0cd3ae9..e366be1 100644
 --- a/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java
 +++ b/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java
 @@ -20,6 +20,12 @@ import com.archos.medialib.IMediaPlayer;
@@ -317,7 +408,7 @@ index 9c86a87..229b254 100644
  import android.view.TextureView;
  import android.view.View;
  import android.view.ViewGroup;
-@@ -83,6 +89,12 @@ public class SurfaceController {
+@@ -97,6 +103,12 @@ public class SurfaceController {
      private View mView;
      private SurfaceView mSurfaceView = null;
      private TextureView mEffectView = null;
@@ -330,7 +421,7 @@ index 9c86a87..229b254 100644
      private TextureView mSubtitleView = null; // NEW: The OpenGL Subtitle Layer
      private IMediaPlayer mMediaPlayer = null;
      private SurfaceController.Listener      mSurfaceListener;
-@@ -168,6 +180,14 @@ public class SurfaceController {
+@@ -200,6 +212,14 @@ public class SurfaceController {
   
          mEffectView =  (TextureView) mLp.findViewById(R.id.gl_surface_view);
          mSurfaceView =  (SurfaceView) mLp.findViewById(R.id.surface_view);
@@ -345,7 +436,7 @@ index 9c86a87..229b254 100644
          mSubtitleView = (TextureView) mLp.findViewById(R.id.gl_subtitle_view); // NEW
          // --- NATIVE OPENGL UPGRADE FIX ---
          // CRITICAL: TextureViews are opaque by default! If we don't set this to false,
-@@ -185,19 +205,54 @@ public class SurfaceController {
+@@ -217,19 +237,54 @@ public class SurfaceController {
          }
      }
    
@@ -374,7 +465,7 @@ index 9c86a87..229b254 100644
 +                && !mEffectEnable && mEffectType == VideoEffect.EFFECT_NONE
 +                && mEffectMode == VideoEffect.NORMAL_2D_MODE && !mHdmiPlugged && !mProjectorMode;
 +        return LegacyTvManualZoom.useTexture(Build.VERSION.SDK_INT, mLegacyTvDevice, normal,
-+                mManualZoomActive, sdr, outputRejected);
++                isManualZoomActive(), sdr, outputRejected);
 +    }
 +
 +    boolean isDirectZoomOutput() { return mDirectZoomOutput; }
@@ -410,7 +501,7 @@ index 9c86a87..229b254 100644
          updateSurface();
      }
      synchronized public void setMediaPlayer(IMediaPlayer player) {
-@@ -205,7 +260,12 @@ public class SurfaceController {
+@@ -237,7 +292,12 @@ public class SurfaceController {
          updateSurface();
      }
  
@@ -423,7 +514,7 @@ index 9c86a87..229b254 100644
          if (mSurfaceView != null) {
              SurfaceHolder holder = mSurfaceView.getHolder();
              holder.addCallback(callback);
-@@ -215,9 +275,11 @@ public class SurfaceController {
+@@ -247,9 +307,11 @@ public class SurfaceController {
      }
      
      public void clearCallbacks(SurfaceHolder.Callback surface, TextureView.SurfaceTextureListener texture) {
@@ -435,7 +526,7 @@ index 9c86a87..229b254 100644
      }
  
      public boolean supportOpenGLVideoEffect() {
-@@ -225,13 +287,34 @@ public class SurfaceController {
+@@ -257,13 +319,34 @@ public class SurfaceController {
          return (mEffectView == mView) && (VideoEffect.openGLRequested(mEffectType));
      }
  
@@ -471,7 +562,16 @@ index 9c86a87..229b254 100644
      }
  
      public void setSubtitleTextureCallback(TextureView.SurfaceTextureListener callback) {
-@@ -384,6 +467,7 @@ public class SurfaceController {
+@@ -408,6 +491,8 @@ public class SurfaceController {
+ 
+     public int getZoomPercent() { return mZoomPercent; }
+ 
++    boolean isManualZoomActive() { return isPictureAdjusted(); }
++
+     private static int clampPercent(int percent) {
+         return Math.max(ZOOM_MIN_PERCENT, Math.min(ZOOM_MAX_PERCENT, percent));
+     }
+@@ -482,6 +567,7 @@ public class SurfaceController {
      }
      
      public void setProjectorMode(boolean projectorMode){
@@ -479,7 +579,7 @@ index 9c86a87..229b254 100644
          //Get the layout paramters for the Views.
          FrameLayout.LayoutParams paramsEffect = (FrameLayout.LayoutParams) mEffectView.getLayoutParams();
          FrameLayout.LayoutParams paramsSurface = (FrameLayout.LayoutParams) mSurfaceView.getLayoutParams();
-@@ -623,7 +707,19 @@ public class SurfaceController {
+@@ -723,7 +809,19 @@ public class SurfaceController {
  
          ViewGroup.LayoutParams lp = mView.getLayoutParams();
          ViewGroup.LayoutParams subLp = mSubtitleView != null ? mSubtitleView.getLayoutParams() : null; // NEW
@@ -497,12 +597,12 @@ index 9c86a87..229b254 100644
 +                mDirectZoomView.setLayoutParams(lp);
 +            }
 +        } else if (lp instanceof ViewGroup.MarginLayoutParams marginParams) {
-             if (log.isDebugEnabled()) log.debug("MARC works with MarginLayoutParams"); // TODO MARC it works!!!
+             if (log.isDebugEnabled()) log.debug("MARC works with MarginLayoutParams");
              lp.width = dcw;
              lp.height = dch;
 diff --git a/src/test/java/com/archos/mediacenter/video/player/LegacyTvManualZoomApi28Test.java b/src/test/java/com/archos/mediacenter/video/player/LegacyTvManualZoomApi28Test.java
 new file mode 100644
-index 0000000..89ba95c
+index 0000000..f71fc46
 --- /dev/null
 +++ b/src/test/java/com/archos/mediacenter/video/player/LegacyTvManualZoomApi28Test.java
 @@ -0,0 +1,124 @@
@@ -554,7 +654,7 @@ index 0000000..89ba95c
 +        surface.setScreenSize(1920, 1080);
 +        surface.setVideoSize(1920, 1080, 1.0);
 +        surface.setMediaPlayer(mock(IMediaPlayer.class));
-+        surface.setManualZoom(true, 150);
++        surface.setZoomPercent(150);
 +        surface.setDirectZoomOutput(true);
 +        TextureView target = root.findViewById(R.id.manual_zoom_texture);
 +        assertSame(target, surface.getView());
@@ -576,7 +676,7 @@ index 0000000..89ba95c
 +        float[] expected = {-480, -270, 960, 540, 2400, 1350};
 +        for (int i = 0; i < points.length; i++) assertEquals(expected[i], points[i], 0.05f);
 +
-+        surface.setManualZoom(true, 151);
++        surface.setZoomPercent(151);
 +        assertSame(target, surface.getView());
 +        assertEquals(1920, target.getLayoutParams().width);
 +        assertEquals(1080, target.getLayoutParams().height);

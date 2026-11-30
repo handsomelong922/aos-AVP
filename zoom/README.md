@@ -1,5 +1,5 @@
 # NOVA Zoom fork build
-Based on the official [NOVA Video Player v6.6.6 release](https://github.com/nova-video-player/aos-AVP/releases/tag/v6.6.6). The untouched release manifest pins sibling repository revisions. The Android build fetches the four needed source repositories at those pins; it never follows an upstream branch or the stale AVP submodule hints.
+Based on the official [NOVA Video Player v6.6.8 release](https://github.com/nova-video-player/aos-AVP/releases/tag/v6.6.8). The untouched release manifest pins sibling repository revisions. The Android build fetches the four needed source repositories at those pins; it never follows an upstream branch or the stale AVP submodule hints.
 
 - `patches/Video-zoom.patch`: persistent manual zoom and subtitle delay, with standalone Java regression tests.
 - `patches/Video-subtitle-memory-{discovery,selection}.patch`: per-video manual subtitle choice and episode-safe local discovery.
@@ -13,3 +13,5 @@ To build locally with JDK 17, Android SDK command-line tools (accepted Android S
 bash zoom/build.sh /tmp/nova-zoom-src /tmp/nova-zoom-dist
 ```
 Both output paths must be new. To update upstream, use a new official **release** (not a rolling branch); verify its published manifest and asset digests, rebase/review the patches onto its exact revisions, update smoke checks, and run both CI APK builds before signing or publishing. Do not auto-publish upstream tags or auto-merge patches that no longer apply.
+
+The TV clock is a separate, small patch: retain a single clock across layout qualifiers and position it independently of the video and player bars. The upstream zoom UI is reused, with the fork’s TV-first 1% controls, remembered setting, and Android 9 rendering fallback.

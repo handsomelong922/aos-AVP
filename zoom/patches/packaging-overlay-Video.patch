@@ -1,5 +1,5 @@
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
-index 24531edaf1a9656fad6d2b8e021fbc529fb6f2d4..a0ed48dfef4b9e3f9c4d1830df9a170c2a530107 100644
+index 37c3d2f..d776f6e 100644
 --- a/AndroidManifest.xml
 +++ b/AndroidManifest.xml
 @@ -18,8 +18,6 @@
@@ -11,7 +11,7 @@ index 24531edaf1a9656fad6d2b8e021fbc529fb6f2d4..a0ed48dfef4b9e3f9c4d1830df9a170c
      tools:ignore="UnusedAttribute">
  
      <supports-screens android:largeScreens="true" />
-@@ -198,7 +196,7 @@
+@@ -204,7 +202,7 @@
               query the suggestion cursor. -->
          <provider
              android:name="com.archos.mediacenter.video.browser.SearchProviderVideo"
@@ -20,7 +20,7 @@ index 24531edaf1a9656fad6d2b8e021fbc529fb6f2d4..a0ed48dfef4b9e3f9c4d1830df9a170c
              android:exported="true"
              android:readPermission="android.permission.GLOBAL_SEARCH" />
  
-@@ -1248,7 +1246,7 @@
+@@ -1254,7 +1252,7 @@
          <!-- ContentProvider for media -->
          <provider
              android:name="com.archos.mediaprovider.video.VideoProvider"
@@ -29,47 +29,8 @@ index 24531edaf1a9656fad6d2b8e021fbc529fb6f2d4..a0ed48dfef4b9e3f9c4d1830df9a170c
              android:exported="true"
              tools:ignore="ExportedContentProvider" />
          <!-- BroadcastReceiver to trigger database import -->
-diff --git a/build.gradle b/build.gradle
-index 018fc73fa5312fc090788301f3c02702e1abcd24..736a4543982a4286cb35919ada6477604fea6cb6 100644
---- a/build.gradle
-+++ b/build.gradle
-@@ -122,6 +122,7 @@ android {
-     packagingOptions {
-         jniLibs {
-             useLegacyPackaging = true
-+            keepDebugSymbols += ["**/*.so"]
-         }
-     }
-     compileOptions {
-@@ -151,7 +152,7 @@ android {
-         }
-     }
-     defaultConfig {
--        applicationId = "org.courville.nova"
-+        applicationId = "org.courville.nova.zoom.next"
-         generatedDensities = []
-         minSdkVersion 23
-         targetSdkVersion 36
-@@ -166,7 +167,7 @@ android {
-             // override versionName and versionCode to get it dependent on the date
-             versionName = versionName + "-" + getFormattedDate()
-             // 2549909 is 20221124 last Google play release to reset counter
--            versionCode = 2549909 + getDate()
-+            versionCode = Math.max(2676404, 2549909 + getDate())
-         }
-         //archivesBaseName = "" + applicationId + "-" + versionCode + "-" + versionName
-         project.extensions.getByType(BasePluginExtension).archivesName.set(applicationId + "-" + versionCode + "-" + versionName)
-@@ -215,7 +216,7 @@ android {
-         abi {
-             enable = true
-             reset()
--            include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
-+            include 'armeabi-v7a', 'arm64-v8a'
-             if (project.hasProperty("universal")) {
-                 // universal if for fdroid now with specific version(Name|Code) and oneapk for amazon
-                 enable = false
 diff --git a/res/values/donottranslate.xml b/res/values/donottranslate.xml
-index 42d0bb620d405f58ec7f4e0a8672bf4b09970eea..c577d80a7452e24512811637d796d4e27a0ddf4d 100644
+index 42d0bb6..8bdc7de 100644
 --- a/res/values/donottranslate.xml
 +++ b/res/values/donottranslate.xml
 @@ -28,7 +28,7 @@
@@ -82,7 +43,7 @@ index 42d0bb620d405f58ec7f4e0a8672bf4b09970eea..c577d80a7452e24512811637d796d4e2
      <string name="resolution_4k">4k</string>
      // do not say p since it can be i too
 diff --git a/res/xml/androidtv_searchable_video.xml b/res/xml/androidtv_searchable_video.xml
-index fa90720fc0debddf23b50d45c43bbd4d70630af8..be7055a650969f064f49c0fedf0ad2f04135fd30 100644
+index fa90720..ac144d8 100644
 --- a/res/xml/androidtv_searchable_video.xml
 +++ b/res/xml/androidtv_searchable_video.xml
 @@ -18,9 +18,9 @@
@@ -98,7 +59,7 @@ index fa90720fc0debddf23b50d45c43bbd4d70630af8..be7055a650969f064f49c0fedf0ad2f0
       android:searchSuggestThreshold="3"
       android:includeInGlobalSearch="true" >
 diff --git a/res/xml/searchable_video.xml b/res/xml/searchable_video.xml
-index 873ef18a9c37ef2a3a4fb19bc62d6b7fc987270a..bd0137dc0648e2f871046d437c7f239026c57dde 100644
+index 873ef18..20ac141 100644
 --- a/res/xml/searchable_video.xml
 +++ b/res/xml/searchable_video.xml
 @@ -18,10 +18,10 @@
@@ -115,7 +76,7 @@ index 873ef18a9c37ef2a3a4fb19bc62d6b7fc987270a..bd0137dc0648e2f871046d437c7f2390
              android:searchSettingsDescription="@string/all_movies_and_tv_shows"
  />
 diff --git a/res/xml/shortcuts.xml b/res/xml/shortcuts.xml
-index 5f9043078989546c5cda70328f7900e73dd0f2f1..f0769a771a3349282c0260adde4b406c9b6fa916 100644
+index 5f90430..32c3b2f 100644
 --- a/res/xml/shortcuts.xml
 +++ b/res/xml/shortcuts.xml
 @@ -24,7 +24,7 @@
@@ -146,7 +107,7 @@ index 5f9043078989546c5cda70328f7900e73dd0f2f1..f0769a771a3349282c0260adde4b406c
      </shortcut>
  </shortcuts>
 diff --git a/src/main/java/com/archos/mediacenter/video/utils/PlayUtils.java b/src/main/java/com/archos/mediacenter/video/utils/PlayUtils.java
-index bfd068bc07d774a65d1928caa66158f97851837c..b663000367afd6f0aac2fd7254abab165cf37607 100644
+index bfd068b..b663000 100644
 --- a/src/main/java/com/archos/mediacenter/video/utils/PlayUtils.java
 +++ b/src/main/java/com/archos/mediacenter/video/utils/PlayUtils.java
 @@ -358,7 +358,7 @@ public class PlayUtils implements IndexHelper.Listener {
@@ -160,7 +121,7 @@ index bfd068bc07d774a65d1928caa66158f97851837c..b663000367afd6f0aac2fd7254abab16
                      if (log.isDebugEnabled()) log.debug("onResumeReady: subPath {} -> subUri {}-> subLanguage {}", subPath, subUri, subLanguage);
 diff --git a/src/test/java/com/archos/mediacenter/video/StartupProviderApi28Test.java b/src/test/java/com/archos/mediacenter/video/StartupProviderApi28Test.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..bb12a928ac012dc7da7d6804ceef88b71b1ff2e9
+index 0000000..bb12a92
 --- /dev/null
 +++ b/src/test/java/com/archos/mediacenter/video/StartupProviderApi28Test.java
 @@ -0,0 +1,46 @@
@@ -210,3 +171,42 @@ index 0000000000000000000000000000000000000000..bb12a928ac012dc7da7d6804ceef88b7
 +        assertEquals(VideoProvider.class.getName(), provider.name);
 +    }
 +}
+diff --git a/build.gradle b/build.gradle
+index 7b76b6a..eca79aa 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -122,6 +122,7 @@ android {
+     packagingOptions {
+         jniLibs {
+             useLegacyPackaging = true
++            keepDebugSymbols += ["**/*.so"]
+         }
+     }
+     compileOptions {
+@@ -151,7 +152,7 @@ android {
+         }
+     }
+     defaultConfig {
+-        applicationId = "org.courville.nova"
++        applicationId = "org.courville.nova.zoom.next"
+         generatedDensities = []
+         minSdkVersion 23
+         targetSdkVersion 36
+@@ -166,7 +167,7 @@ android {
+             // override versionName and versionCode to get it dependent on the date
+             versionName = versionName + "-" + getFormattedDate()
+             // 2549909 is 20221124 last Google play release to reset counter
+-            versionCode = 2549909 + getDate()
++            versionCode = Math.max(2676515, 2549909 + getDate())
+         }
+         //archivesBaseName = "" + applicationId + "-" + versionCode + "-" + versionName
+         project.extensions.getByType(BasePluginExtension).archivesName.set(applicationId + "-" + versionCode + "-" + versionName)
+@@ -215,7 +216,7 @@ android {
+         abi {
+             enable = true
+             reset()
+-            include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
++            include 'armeabi-v7a', 'arm64-v8a'
+             if (project.hasProperty("universal")) {
+                 // universal if for fdroid now with specific version(Name|Code) and oneapk for amazon
+                 enable = false

@@ -1,6 +1,6 @@
 diff --git a/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/LocalSubtitleMatch.java b/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/LocalSubtitleMatch.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..4a5a951f8f822af52fca346dd3705a65ba5e37b6
+index 0000000..4a5a951
 --- /dev/null
 +++ b/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/LocalSubtitleMatch.java
 @@ -0,0 +1,181 @@
@@ -186,7 +186,7 @@ index 0000000000000000000000000000000000000000..4a5a951f8f822af52fca346dd3705a65
 +    }
 +}
 diff --git a/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java b/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java
-index c475e5e3935a8216e924fafbd9e67bee4e923e9c..33fddc241db945698012f557ad586ab327d74659 100644
+index c475e5e..33fddc2 100644
 --- a/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java
 +++ b/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java
 @@ -20,10 +20,13 @@ import static com.archos.mediacenter.video.browser.subtitlesmanager.ISO639codes.
@@ -461,7 +461,7 @@ index c475e5e3935a8216e924fafbd9e67bee4e923e9c..33fddc241db945698012f557ad586ab3
              if (log.isDebugEnabled()) log.debug("getSubLanguageFromSubPathAndVideoPath: video and sub have same name {} -> {}", subFilenameWithoutExtension, formatName);
              return formatName;
 diff --git a/src/main/java/com/archos/mediacenter/video/leanback/wizard/SubtitlesWizardFragment.java b/src/main/java/com/archos/mediacenter/video/leanback/wizard/SubtitlesWizardFragment.java
-index e1f3ab20424ad1dd6d15ad4d788d128326cc8d4f..6908ef42f029d45bb5b6d3e9579718ff3e087de0 100644
+index e1f3ab2..6908ef4 100644
 --- a/src/main/java/com/archos/mediacenter/video/leanback/wizard/SubtitlesWizardFragment.java
 +++ b/src/main/java/com/archos/mediacenter/video/leanback/wizard/SubtitlesWizardFragment.java
 @@ -15,6 +15,7 @@
@@ -493,7 +493,7 @@ index e1f3ab20424ad1dd6d15ad4d788d128326cc8d4f..6908ef42f029d45bb5b6d3e9579718ff
                          return true;
                      }
 diff --git a/src/main/java/com/archos/mediacenter/video/utils/SubtitlesDownloaderActivity2.java b/src/main/java/com/archos/mediacenter/video/utils/SubtitlesDownloaderActivity2.java
-index 03f34aa6f37960bc31d65702a7044049bc212a13..a78a66d50ea437e366986b303abff3b5e1cdd98c 100644
+index 03f34aa..a78a66d 100644
 --- a/src/main/java/com/archos/mediacenter/video/utils/SubtitlesDownloaderActivity2.java
 +++ b/src/main/java/com/archos/mediacenter/video/utils/SubtitlesDownloaderActivity2.java
 @@ -55,6 +55,7 @@ import com.archos.mediacenter.utils.videodb.VideoDbInfo;
@@ -525,7 +525,7 @@ index 03f34aa6f37960bc31d65702a7044049bc212a13..a78a66d50ea437e366986b303abff3b5
              String srtURl = sb.toString();
              sb = null;
 diff --git a/src/main/java/com/archos/mediacenter/video/utils/SubtitlesWizardCommon.java b/src/main/java/com/archos/mediacenter/video/utils/SubtitlesWizardCommon.java
-index 0f5226f0d910acc35507bc862b0c7a2dd20a096e..e26fcbef1da96c5de6d2e22970721ed2cb041427 100644
+index 0f5226f..e26fcbe 100644
 --- a/src/main/java/com/archos/mediacenter/video/utils/SubtitlesWizardCommon.java
 +++ b/src/main/java/com/archos/mediacenter/video/utils/SubtitlesWizardCommon.java
 @@ -31,6 +31,7 @@ import com.archos.filecorelibrary.MetaFile2Factory;

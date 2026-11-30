@@ -1,0 +1,55 @@
+diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+index d531c06..c41967b 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
++++ b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+@@ -2648,6 +2648,19 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+             tvmFormat.createAndAddSeparator();
+             updateZoomMenuItem();
+             final View vZoom = mZoomMenuItem;
++            vZoom.setOnKeyListener((view, key, event) -> {
++                if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
++                if (event.getAction() == KeyEvent.ACTION_DOWN) {
++                    int current = mSurfaceController.isPictureAdjusted() ? mSurfaceController.getZoomPercent()
++                            : mPreferences.getInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, SurfaceController.ZOOM_DEFAULT_PERCENT);
++                    mSurfaceController.setZoomPercent(current + (key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1));
++                }
++                return true;
++            });
++            for (int i = 0; tvmFormat.getItem(i) != null; i++) {
++                View label = tvmFormat.getItem(i).findViewById(R.id.info_text);
++                if (label != null) label.setFocusable(false);
++            }
+             final View vPicInPic;
+             if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.N && TVUtils.isTV(this)) {
+                 vPicInPic = tvmFormat.createAndAddTVMenuItem(getString(R.string.picture_in_picture), false, false);
+@@ -2657,9 +2670,13 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+                 @SuppressWarnings("deprecation") // enterPictureInPictureMode(): API 26+ uses PictureInPictureParams
+                 @Override
+                 public void onClick(View v) {
+-                    // TODO Auto-generated method stub
++                    if (!(v instanceof TVMenuItem) && v.getParent() instanceof TVMenuItem parent) v = parent;
+                     if (v == vZoom) {
+                         mPlayerController.showTVMenu(false);
++                        if (!mSurfaceController.isPictureAdjusted()) {
++                            mSurfaceController.setZoomPercent(mPreferences.getInt(
++                                    KEY_PLAYER_MANUAL_ZOOM_PERCENT, SurfaceController.ZOOM_DEFAULT_PERCENT));
++                        }
+                         myShowDialog(DIALOG_ZOOM);
+                         return;
+                     }
+@@ -5129,11 +5146,10 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+             if (mPlayer != null) mPlayer.updateManualZoomOutput();
+             if (!mRestoringZoom) {
+                 if (isTVMode || TVUtils.isTV(PlayerActivity.this)) {
+-                    SharedPreferences.Editor edit = mPreferences.edit()
+-                            .putBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, zoomPercent != SurfaceController.ZOOM_DEFAULT_PERCENT);
+-                    if (zoomPercent != SurfaceController.ZOOM_DEFAULT_PERCENT)
+-                        edit.putInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, zoomPercent);
+-                    edit.apply();
++                    mPreferences.edit()
++                            .putBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, zoomPercent != SurfaceController.ZOOM_DEFAULT_PERCENT)
++                            .putInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, zoomPercent)
++                            .apply();
+                 }
+                 scheduleZoomSave();
+             }

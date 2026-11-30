@@ -50,7 +50,7 @@ for tuple in armeabi-v7a:32-bit arm64-v8a:64-bit; do
   ! grep -Eq '^(application-debuggable|split:)' "$temp/badging"
   read -r code name < <(sed -nE "s/^package: name='org\.courville\.nova\.zoom\.next' versionCode='([0-9]+)' versionName='([^']+)'.*/\1 \2/p" "$temp/badging")
   [[ "$name" == "$ver"-* ]]
-  (( code > 2676382 ))
+  (( code > 2676404 ))
   [[ -z "${prev:-}" || "$prev" == "$code" ]]
   prev=$code
 done

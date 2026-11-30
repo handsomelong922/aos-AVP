@@ -4,14 +4,14 @@
   
   <default remote="github" revision="master"/>
   
-  <project name="aos-AVP" path="AVP" revision="1413fbfa1a201feaf880a19227448328e446a2ba" upstream="nova" dest-branch="nova">
+  <project name="aos-AVP" path="AVP" revision="b1ed54313d97b00b9c66c14c1ed4a160461e00a4" upstream="nova" dest-branch="nova">
     <copyfile src="Makefile" dest="Makefile"/>
   </project>
-  <project name="aos-FileCoreLibrary" path="FileCoreLibrary" revision="53ce480bfbfbc879604c6ad59505926e92dc9134" upstream="v6.6" dest-branch="v6.6"/>
-  <project name="aos-MediaLib" path="MediaLib" revision="0459d2840ee460744955cbb85acf6edaf7adef9d" upstream="v6.6" dest-branch="v6.6"/>
-  <project name="aos-Video" path="Video" revision="51ea31b6d4d9ff476f4dfb58498a016e0f3bb194" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-FileCoreLibrary" path="FileCoreLibrary" revision="7c90dbdc5cd84789ad4ba5f519870be6d6999a1e" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-MediaLib" path="MediaLib" revision="729be3faa3623f42715da1a1f432f740e316ef4c" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-Video" path="Video" revision="11ea7a1a8fc62e57dcb700a70f63e434184b25cf" upstream="v6.6" dest-branch="v6.6"/>
   <project name="aos-audiocompress" path="native/audiocompress" revision="3a3f9324d2550bd305060e1c52b803121ea09aad" upstream="master" dest-branch="master"/>
-  <project name="aos-avos" path="native/avos" revision="3ce0a5ebadf6feaf952b4d522542f65f9cc0f83e" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-avos" path="native/avos" revision="21186b2993ec2acb1fe63a7c551dd6eab371cd2c" upstream="v6.6" dest-branch="v6.6"/>
   <project name="aos-boost-android-builder" path="native/boost" revision="43daa8621f4b74239d8fd52a545fe3344f0ff43c" upstream="master" dest-branch="master"/>
   <project name="aos-libnativehelper" path="native/libnativehelper" revision="ab46fb536b594b25f93611ad7ef0f27b8fc24edb" upstream="master" dest-branch="master"/>
   <project name="aos-libtorrent-android-builder" path="native/libtorrent-android-builder" revision="7e2cd1ed460a2a6ca4f5d5e32dde8f37f0cdb431" upstream="main" dest-branch="main"/>
