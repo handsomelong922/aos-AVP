@@ -90,15 +90,19 @@ index 0000000..4d48da5
 +}
 diff --git a/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java b/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java
 new file mode 100644
-index 0000000..1ce2b25
+index 0000000..76ff7c1
 --- /dev/null
 +++ b/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,103 @@
 +package com.archos.mediacenter.video.player.tvmenu;
 +
 +import android.app.Activity;
 +import android.app.Application;
 +import android.content.SharedPreferences;
++import android.os.Looper;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++import com.archos.mediacenter.video.R;
 +import android.view.KeyEvent;
 +import android.view.View;
 +import android.widget.ScrollView;
@@ -111,15 +115,32 @@ index 0000000..1ce2b25
 +
 +import static org.junit.Assert.assertEquals;
 +import static org.junit.Assert.assertTrue;
++import static org.robolectric.Shadows.shadowOf;
 +
 +@RunWith(RobolectricTestRunner.class)
 +@Config(sdk = 28, application = Application.class)
 +public class TvFormatNavigationApi28Test {
 +    private static View row(Activity activity, TVMenu menu) {
-+        View row = new View(activity);
++        TVMenuItem row = new TVMenuItem(activity) {
++            @Override public void setFocus(boolean focused) {
++                // Exclude resource styling, not onKeyDown, dispatch or focus behavior.
++            }
++        };
++        TextView label = new TextView(activity);
++        label.setId(R.id.info_text);
++        row.addView(label);
++        row.setLayoutParams(new LinearLayout.LayoutParams(-1, 48));
 +        row.setFocusableInTouchMode(true);
 +        menu.addTVMenuItem(row);
 +        return row;
++    }
++
++    private static void layout(Activity activity) {
++        shadowOf(Looper.getMainLooper()).idle();
++        View decor = activity.getWindow().getDecorView();
++        decor.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
++                View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
++        decor.layout(0, 0, 1280, 720);
 +    }
 +
 +    private static void press(TVMenu menu, int keyCode) {
@@ -139,6 +160,7 @@ index 0000000..1ce2b25
 +        View pip = row(activity, menu);
 +
 +        optimized.setVisibility(View.GONE);
++        layout(activity);
 +        assertTrue(cinema.requestFocus());
 +        press(menu, KeyEvent.KEYCODE_DPAD_DOWN);
 +        assertTrue(pip.hasFocus());
@@ -146,11 +168,13 @@ index 0000000..1ce2b25
 +        assertTrue(cinema.hasFocus());
 +
 +        optimized.setVisibility(View.VISIBLE);
++        layout(activity);
 +        assertTrue(optimized.requestFocus());
 +        assertTrue(menu.saveFocus(panel));
 +        panel.setVisibility(View.GONE);
-+        optimized.setEnabled(false);
++        ((TVMenuItem) optimized).setDisabled(true);
 +        panel.setVisibility(View.VISIBLE);
++        layout(activity);
 +        menu.restoreFocus(panel);
 +        assertTrue(zoom.hasFocus());
 +    }
@@ -165,6 +189,7 @@ index 0000000..1ce2b25
 +        zoom.setOnKeyListener(TvZoomMenuKeys.listener(
 +                () -> ratio.getInt("zoom", 100),
 +                percent -> ratio.edit().putInt("zoom", percent).commit()));
++        layout(activity);
 +        assertTrue(zoom.requestFocus());
 +        press(menu, KeyEvent.KEYCODE_DPAD_RIGHT);
 +        assertEquals(128, ratio.getInt("zoom", 100));
