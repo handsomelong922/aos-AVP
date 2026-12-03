@@ -262,18 +262,18 @@ index 2e8c6ff..4c1d95d 100644
                  mSubtitleManager.start();
  
 diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerService.java b/src/main/java/com/archos/mediacenter/video/player/PlayerService.java
-index f3133f2..577f7f6 100644
+index c32d026..0f61fc0 100644
 --- a/src/main/java/com/archos/mediacenter/video/player/PlayerService.java
 +++ b/src/main/java/com/archos/mediacenter/video/player/PlayerService.java
-@@ -71,6 +71,7 @@ import com.archos.mediacenter.video.browser.BootupRecommandationService;
- import com.archos.mediacenter.video.browser.TorrentObserverService;
- import com.archos.mediacenter.video.browser.adapters.object.Video;
- import com.archos.mediacenter.video.browser.subtitlesmanager.SubtitleManager;
+@@ -64,6 +64,7 @@ import com.archos.mediacenter.utils.trakt.Trakt;
+ import com.archos.mediacenter.utils.trakt.TraktService;
+ import com.archos.mediacenter.utils.videodb.IndexHelper;
+ import com.archos.mediacenter.utils.videodb.PlaybackWatched;
 +import com.archos.mediacenter.utils.MediaUtils;
- import com.archos.mediacenter.video.leanback.channels.ChannelManager;
- import com.archos.mediacenter.video.utils.MiscUtils;
- import com.archos.mediacenter.video.utils.VideoMetadata;
-@@ -205,6 +206,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+ import com.archos.mediacenter.utils.videodb.VideoDbInfo;
+ import com.archos.mediacenter.video.CustomApplication;
+ import com.archos.mediacenter.video.R;
+@@ -208,6 +209,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
          private boolean startPositionApplied;
          // Turning off Keep setting affects future videos, not the current preview.
          private Integer temporarySubtitleDelay;
@@ -283,7 +283,7 @@ index f3133f2..577f7f6 100644
          private String watchSession;
          private boolean played;
          private boolean seeking;
-@@ -227,6 +231,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -230,6 +234,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
              completed = false;
              startPositionApplied = false;
              temporarySubtitleDelay = null;
@@ -293,7 +293,7 @@ index f3133f2..577f7f6 100644
          }
  
          private void setCandidate(ResumeSource source, int positionMs) {
-@@ -332,6 +339,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -347,6 +354,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
      private static final String[] GENERIC_TEXT_SUBTITLE_FORMATS = {"srt", "vtt"};
      private boolean mCallOnDataUriOKWhenVideoInfoIsSet;
      private boolean mIsPreparingSubs;
@@ -303,9 +303,9 @@ index f3133f2..577f7f6 100644
      private String mSubsFavoriteLanguage;
      private String mAudioTrackFavoriteLanguage;
      private boolean mPreferOriginalAudioTrack;
-@@ -669,6 +679,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
-         if (!continuingSession) {
-             ++mSourceRequestGeneration;
+@@ -711,6 +721,9 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+                 pushPrevious(normalizedPreviousUri, previousVideoId);
+             }
              mPlaybackSession.reset(mUri, launchGeneration);
 +            ++mSubtitlePrefetchGeneration;
 +            if (mSubtitlesReadyLatch != null) mSubtitlesReadyLatch.countDown();
@@ -313,7 +313,7 @@ index f3133f2..577f7f6 100644
              resetIntroLookup();
          }
          PlaybackResumePolicy.StartupSource startupSource = PlaybackResumePolicy.chooseStartupSource(
-@@ -927,98 +940,42 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -969,98 +982,42 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
              // Initialize latch to synchronize subtitle enumeration with video playback
              // This ensures video doesn't start until subtitles are enumerated
              mSubtitlesReadyLatch = new CountDownLatch(1);
@@ -423,7 +423,7 @@ index f3133f2..577f7f6 100644
                          }
                      });
              subtitleManager.preFetchHTTPSubtitlesAndPrepareUpnpSubs(mUri, mStreamingUri);
-@@ -2343,6 +2300,59 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2461,6 +2418,59 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
          mPlaybackSession.temporarySubtitleDelay = null;
      }
  
@@ -483,7 +483,7 @@ index f3133f2..577f7f6 100644
      @Override
      public void onSubtitleMetadataUpdated(VideoMetadata vMetadata, int newSubtitleTrack) {
          // note: if mIsPreparingSubs = true, onSubtitleMetadataUpdated can be called even if in not final state
-@@ -2365,8 +2375,37 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2483,8 +2493,37 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
          // selection logic
          if (nbTrack != 0) {
              int noneTrack = nbTrack; // here it tracks mVideoInfo.subtitleTrack that are the tracks of the video (not the none from menu)
@@ -523,7 +523,7 @@ index f3133f2..577f7f6 100644
                  VideoMetadata.SubtitleTrack trackAtIndex = vMetadata.getSubtitleTrack(mVideoInfo.subtitleTrack);
                  if (trackAtIndex != null) {
                      String currentLanguage = null;
-@@ -2392,14 +2431,14 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2510,14 +2549,14 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
                  boolean selectedAudioIsOutsideCurrentLocale =
                          isSelectedAudioTrackOutsideLanguage(vMetadata, currentLocaleLanguage);
                  Integer defaultExternalTextTrack = mHideSubtitles ? null
@@ -541,7 +541,7 @@ index f3133f2..577f7f6 100644
                      mVideoInfo.subtitleTrack = Objects.requireNonNullElse(forcedTrack,
                              Objects.requireNonNullElse(defaultExternalTextTrack, noneTrack));
                      if (log.isDebugEnabled()) log.debug("onSubtitleMetadataUpdated: active audio and preferred subtitles match current locale {} -> selected forced or untagged default external track {}", currentLocaleLanguage, mVideoInfo.subtitleTrack);
-@@ -2433,6 +2472,7 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2551,6 +2590,7 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
                      Integer englishDefaultMatchTrack = null;
                      for (int i = 0; i < nbTrack; ++i) { // select default track
                          VideoMetadata.SubtitleTrack subTrack = vMetadata.getSubtitleTrack(i);
@@ -549,7 +549,7 @@ index f3133f2..577f7f6 100644
                          trackName = subTrack.name;
                          // select default locale and avoid forced subs
                          if (subTrack.isExternal) {
-@@ -2514,8 +2554,12 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2632,8 +2672,12 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
                              newTrack = Objects.requireNonNullElse(fallbackTextTrack, newSubtitleTrack); // strategy to revert to newSubtitleTrack if lang not found (legacy)
                              revertTrackName = "newSubtitleTrack";
                          }
@@ -563,7 +563,7 @@ index f3133f2..577f7f6 100644
                              boolean fallbackIsForced = allSubtitleTracksAreForced
                                      ? (fallbackSubTrack != null && (stringContainsForced(fallbackSubTrack.name) || (fallbackSubTrack.isExternal && stringContainsForced(fallbackSubTrack.path))))
                                      : isForcedSubtitleTrack(fallbackSubTrack);
-@@ -2540,23 +2584,26 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2658,23 +2702,26 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
                          mVideoInfo.subtitleTrack = noneTrack;
                      }
                  }
@@ -605,7 +605,7 @@ index f3133f2..577f7f6 100644
                  }
              }
              // application logic
-@@ -2564,10 +2611,15 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2682,10 +2729,15 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
              if (mVideoInfo.subtitleTrack >= 0 && mVideoInfo.subtitleTrack <= nbTrack) {
                  if (log.isDebugEnabled()) log.debug("onSubtitleMetadataUpdated: newSubtitleTrack={}, mVideoInfo.subtitleTrack={}", newSubtitleTrack, mVideoInfo.subtitleTrack);
  
@@ -622,7 +622,7 @@ index f3133f2..577f7f6 100644
                      if (log.isDebugEnabled()) log.debug("onSubtitleMetadataUpdated: setSubtitleTrack done to track {}", mVideoInfo.subtitleTrack);
                  }
                  int effectiveDelay = getEffectiveSubtitleDelay(mVideoInfo.subtitleDelay);
-@@ -2604,7 +2656,18 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2722,7 +2774,18 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
              return;
          }
  
@@ -642,7 +642,7 @@ index f3133f2..577f7f6 100644
          log.error("onSubtitleTrackSelectionCompleted: failed to apply track {}, falling back to none", track);
          mVideoInfo.subtitleTrack = noneTrack;
          mVideoInfo.subtitleLanguage = null;
-@@ -2614,6 +2677,19 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2732,6 +2795,19 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
          }
      }
  
@@ -662,7 +662,7 @@ index f3133f2..577f7f6 100644
      private boolean isSelectedAudioTrackInLanguage(VideoMetadata videoMetadata, String language) {
          int audioTrackIndex = mVideoInfo.audioTrack;
          if (audioTrackIndex < 0 || audioTrackIndex >= videoMetadata.getAudioTrackNb()) {
-@@ -2641,10 +2717,10 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2759,10 +2835,10 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
       * suffix, but conventionally represents the user's default full subtitle. It is eligible
       * only when it is not forced; a forced track remains subject to forced-track selection.
       */
@@ -675,7 +675,7 @@ index f3133f2..577f7f6 100644
                      || isForcedSubtitleTrack(subtitleTrack)) {
                  continue;
              }
-@@ -2657,7 +2733,7 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2775,7 +2851,7 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
          return null;
      }
  
@@ -684,7 +684,7 @@ index f3133f2..577f7f6 100644
          int audioTrackIndex = mVideoInfo.audioTrack;
          if (audioTrackIndex < 0 || audioTrackIndex >= videoMetadata.getAudioTrackNb()) {
              return null;
-@@ -2673,7 +2749,7 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
+@@ -2791,7 +2867,7 @@ public class PlayerService extends Service implements Player.Listener, IndexHelp
          Integer unknownLanguageDefaultTrack = null;
          for (int i = 0; i < videoMetadata.getSubtitleTrackNb(); i++) {
              VideoMetadata.SubtitleTrack subtitleTrack = videoMetadata.getSubtitleTrack(i);

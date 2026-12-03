@@ -14,7 +14,7 @@ for p in Video MediaLib FileCoreLibrary; do
 done
 git -C "$src/Video" apply "$root/patches/Video-subtitle-delay.patch"
 git -C "$src/Video" apply "$root/patches/Video-subtitle-memory-discovery.patch" "$root/patches/Video-subtitle-memory-selection.patch"
-git -C "$src/Video" apply "$root/patches/Video-zoom-renderer-fix.patch" "$root/patches/Video-tv-zoom-controls.patch" "$root/patches/Video-tv-playback-clock.patch"
+git -C "$src/Video" apply "$root/patches/Video-zoom-renderer-fix.patch" "$root/patches/Video-tv-zoom-controls.patch" "$root/patches/Video-tv-playback-clock.patch" "$root/patches/Video-tv-format-navigation.patch" "$root/patches/Video-tv-usb-progress.patch" "$root/patches/Video-legacy-browser-dpad.patch"
 (
     cd "$src/Video"
     jvm=$(mktemp -d "$src/test.XXXXXX")
@@ -28,7 +28,7 @@ git -C "$src/Video" apply "$root/patches/Video-zoom-renderer-fix.patch" "$root/p
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.SubtitleMemoryPolicyTest
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.LegacyTvManualZoomTest
     # Check Android 9 TV clock, renderer, startup authorities, and subtitle routing.
-    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor testNoamazonDebugUnitTest --tests "*.StartupProviderApi28Test" --tests "*.TvPlaybackClockApi28Test" --tests "*.LegacyTvManualZoomApi28Test" --tests "*.SubtitleTrackSelectionPolicyTest" -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
+    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor testNoamazonDebugUnitTest --tests "*.StartupProviderApi28Test" --tests "*.TvPlaybackClockApi28Test" --tests "*.TvFormatNavigationApi28Test" --tests "*.LegacyBrowserDpadFocusApi28Test" --tests "*.FolderPlaybackProgressTest" --tests "*.ExternalFolderPosterProgressTest" --tests "*.VideosInFolderLoaderProgressTest" --tests "*.LegacyTvManualZoomApi28Test" --tests "*.SubtitleTrackSelectionPolicyTest" -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
     bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor assembleNoamazonRelease lintNoamazonRelease -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
 )
 ver=$(sed -nE 's/^VERSION = "v([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$root/inputs.py")
@@ -47,7 +47,7 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq "package: name='org.courville.nova.zoom.next'" "$out/badging-$abi.txt"
     grep -Fq "versionName='$ver-" "$out/badging-$abi.txt"
     code=$(sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p" "$out/badging-$abi.txt")
-    (( code > 2676404 ))
+    (( code > 2676579 ))
     [[ -z ${previous_abi_code:-} || "$code" == "$previous_abi_code" ]]
     previous_abi_code=$code
     grep -Fq 'leanback-launchable-activity:' "$out/badging-$abi.txt"

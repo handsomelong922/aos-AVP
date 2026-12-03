@@ -6,7 +6,7 @@ set -euo pipefail
 out=$1
 read -r version code < "$out/version.txt"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
-(( code > 2676404 ))
+(( code > 2676579 ))
 [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/nova-zoom" --jq .object.sha)" == "$GITHUB_SHA" ]] || { echo 'Ref moved; newer run should publish'; exit 1; }
 tag="nova-zoom-v$version-$code"
 latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
@@ -20,6 +20,8 @@ notes=$(mktemp)
 trap 'rm -f -- "$notes"' EXIT
 cat >"$notes" <<EOF
 - 基于上游 NOVA Video Player v$version。保留 Android 9 TV 手动等比缩放、1% 步进和倍率记忆，以及字幕选择和延迟记忆。
+- 电视界面 USB／SD 卡文件夹显示已有播放进度，播完的剧集显示完整进度。
+- 传统界面在顶部按遥控器下键可进入当前文件列表，切换目录或网格后也不会返回旧列表。
 - 电视播放时钟：控制栏显示时，右上角显示当前时间与预计播完时间；把时钟移入安全显示区，并补齐不带时钟的电视布局。无片源时长时只显示当前时间。
 - 保留 6.6.6 的电视首页启动修复。此前安装的同签名 Next 版本可覆盖安装，无需卸载或清空设置。
 - 32 位请选择 32-bit APK（armeabi-v7a），64 位请选择 64-bit APK（arm64-v8a）。

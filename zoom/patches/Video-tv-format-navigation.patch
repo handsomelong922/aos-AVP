@@ -1,0 +1,174 @@
+diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+index c41967b..4a7a5f2 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
++++ b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+@@ -131,6 +131,7 @@ import com.archos.mediacenter.video.player.tvmenu.SubtitleDelayTVPicker;
+ import com.archos.mediacenter.video.player.tvmenu.TVCardDialog;
+ import com.archos.mediacenter.video.player.tvmenu.TVCardView;
+ import com.archos.mediacenter.video.player.tvmenu.TVMenu;
++import com.archos.mediacenter.video.player.tvmenu.TvZoomMenuKeys;
+ import com.archos.mediacenter.video.player.tvmenu.TVMenuAdapter;
+ import com.archos.mediacenter.video.player.tvmenu.TVMenuItem;
+ import com.archos.mediacenter.video.player.tvmenu.TVUtils;
+@@ -2648,15 +2649,10 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+             tvmFormat.createAndAddSeparator();
+             updateZoomMenuItem();
+             final View vZoom = mZoomMenuItem;
+-            vZoom.setOnKeyListener((view, key, event) -> {
+-                if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+-                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+-                    int current = mSurfaceController.isPictureAdjusted() ? mSurfaceController.getZoomPercent()
+-                            : mPreferences.getInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, SurfaceController.ZOOM_DEFAULT_PERCENT);
+-                    mSurfaceController.setZoomPercent(current + (key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1));
+-                }
+-                return true;
+-            });
++            vZoom.setOnKeyListener(TvZoomMenuKeys.listener(
++                    () -> mSurfaceController.isPictureAdjusted() ? mSurfaceController.getZoomPercent()
++                            : mPreferences.getInt(KEY_PLAYER_MANUAL_ZOOM_PERCENT, SurfaceController.ZOOM_DEFAULT_PERCENT),
++                    mSurfaceController::setZoomPercent));
+             for (int i = 0; tvmFormat.getItem(i) != null; i++) {
+                 View label = tvmFormat.getItem(i).findViewById(R.id.info_text);
+                 if (label != null) label.setFocusable(false);
+diff --git a/src/main/java/com/archos/mediacenter/video/player/tvmenu/TVMenu.java b/src/main/java/com/archos/mediacenter/video/player/tvmenu/TVMenu.java
+index 2e84249..4a2530c 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/tvmenu/TVMenu.java
++++ b/src/main/java/com/archos/mediacenter/video/player/tvmenu/TVMenu.java
+@@ -296,17 +296,14 @@ public class TVMenu extends LinearLayout implements FocusableTVCardView, TVSlave
+ 
+     @Override
+     public void restoreFocus(final ScrollView sv) {
+-        if(ti.size()>current) {
+-            sv.setScrollY(lastScroll);
+-            if (!ti.get(current).requestFocus()) {
+-                // The saved item was hidden since (e.g. the Format menu's "Optimized" when the
+-                // format set changes): fall back to the first item the keys can reach.
+-                for (int i = 0; i < ti.size(); i++) {
+-                    if (isNavigable(ti.get(i)) && ti.get(i).requestFocus()) {
+-                        current = i;
+-                        break;
+-                    }
+-                }
++        sv.setScrollY(lastScroll);
++        if (current >= 0 && current < ti.size()
++                && isNavigable(ti.get(current)) && ti.get(current).requestFocus()) return;
++        // A saved format can become unavailable or get removed before the next opening.
++        for (int i = 0; i < ti.size(); i++) {
++            if (isNavigable(ti.get(i)) && ti.get(i).requestFocus()) {
++                current = i;
++                return;
+             }
+         }
+     }
+diff --git a/src/main/java/com/archos/mediacenter/video/player/tvmenu/TvZoomMenuKeys.java b/src/main/java/com/archos/mediacenter/video/player/tvmenu/TvZoomMenuKeys.java
+new file mode 100644
+index 0000000..4d48da5
+--- /dev/null
++++ b/src/main/java/com/archos/mediacenter/video/player/tvmenu/TvZoomMenuKeys.java
+@@ -0,0 +1,22 @@
++package com.archos.mediacenter.video.player.tvmenu;
++
++import android.view.KeyEvent;
++import android.view.View;
++
++import java.util.function.IntConsumer;
++import java.util.function.IntSupplier;
++
++/** The first format row implements one-point zoom without intercepting Up/Down. */
++public final class TvZoomMenuKeys {
++    private TvZoomMenuKeys() {}
++
++    public static View.OnKeyListener listener(IntSupplier current, IntConsumer setPercent) {
++        return (view, key, event) -> {
++            if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
++            if (event.getAction() == KeyEvent.ACTION_DOWN) {
++                setPercent.accept(current.getAsInt() + (key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1));
++            }
++            return true;
++        };
++    }
++}
+diff --git a/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java b/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java
+new file mode 100644
+index 0000000..1ce2b25
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java
+@@ -0,0 +1,78 @@
++package com.archos.mediacenter.video.player.tvmenu;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.SharedPreferences;
++import android.view.KeyEvent;
++import android.view.View;
++import android.widget.ScrollView;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.Robolectric;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.Config;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertTrue;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 28, application = Application.class)
++public class TvFormatNavigationApi28Test {
++    private static View row(Activity activity, TVMenu menu) {
++        View row = new View(activity);
++        row.setFocusableInTouchMode(true);
++        menu.addTVMenuItem(row);
++        return row;
++    }
++
++    private static void press(TVMenu menu, int keyCode) {
++        assertTrue(menu.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode)));
++        menu.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
++    }
++
++    @Test public void skipsUnavailableFormatAndRestoresToEnabledRow() {
++        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        ScrollView panel = new ScrollView(activity);
++        TVMenu menu = new TVMenu(activity);
++        panel.addView(menu);
++        activity.setContentView(panel);
++        View zoom = row(activity, menu);
++        View cinema = row(activity, menu);
++        View optimized = row(activity, menu);
++        View pip = row(activity, menu);
++
++        optimized.setVisibility(View.GONE);
++        assertTrue(cinema.requestFocus());
++        press(menu, KeyEvent.KEYCODE_DPAD_DOWN);
++        assertTrue(pip.hasFocus());
++        press(menu, KeyEvent.KEYCODE_DPAD_UP);
++        assertTrue(cinema.hasFocus());
++
++        optimized.setVisibility(View.VISIBLE);
++        assertTrue(optimized.requestFocus());
++        assertTrue(menu.saveFocus(panel));
++        panel.setVisibility(View.GONE);
++        optimized.setEnabled(false);
++        panel.setVisibility(View.VISIBLE);
++        menu.restoreFocus(panel);
++        assertTrue(zoom.hasFocus());
++    }
++
++    @Test public void leftAndRightOnFirstRowUseOnePointAndReadSavedRatio() {
++        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        TVMenu menu = new TVMenu(activity);
++        activity.setContentView(menu);
++        View zoom = row(activity, menu);
++        SharedPreferences ratio = activity.getSharedPreferences("menu-test", 0);
++        ratio.edit().putInt("zoom", 127).commit();
++        zoom.setOnKeyListener(TvZoomMenuKeys.listener(
++                () -> ratio.getInt("zoom", 100),
++                percent -> ratio.edit().putInt("zoom", percent).commit()));
++        assertTrue(zoom.requestFocus());
++        press(menu, KeyEvent.KEYCODE_DPAD_RIGHT);
++        assertEquals(128, ratio.getInt("zoom", 100));
++        press(menu, KeyEvent.KEYCODE_DPAD_LEFT);
++        assertEquals(127, ratio.getInt("zoom", 100));
++    }
++}

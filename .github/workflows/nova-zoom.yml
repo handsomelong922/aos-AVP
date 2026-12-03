@@ -1,7 +1,7 @@
 name: NOVA Zoom APK build
 on:
   push:
-    branches: [nova-zoom]
+    branches: [nova-zoom, nova-usb-focus-review]
     paths: ['zoom/**', '.github/workflows/nova-zoom.yml']
   workflow_dispatch:
 permissions:

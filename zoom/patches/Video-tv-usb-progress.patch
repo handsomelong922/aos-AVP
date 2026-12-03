@@ -1,0 +1,383 @@
+diff --git a/src/main/java/com/archos/mediacenter/video/browser/loader/VideoLoader.java b/src/main/java/com/archos/mediacenter/video/browser/loader/VideoLoader.java
+index ecd307e..ac38dfa 100644
+--- a/src/main/java/com/archos/mediacenter/video/browser/loader/VideoLoader.java
++++ b/src/main/java/com/archos/mediacenter/video/browser/loader/VideoLoader.java
+@@ -256,7 +256,7 @@ public abstract class VideoLoader extends CursorLoader implements CompatAndSDKCu
+             sb.append(LoaderUtils.HIDE_USER_HIDDEN_FILTER);
+         }
+ 
+-        if (LoaderUtils.mustHideWatchedVideo()||mForceHideVideos) {
++        if (shouldHideWatchedVideos()) {
+             if (sb.length()>0) { sb.append(" AND "); }
+             sb.append(LoaderUtils.HIDE_WATCHED_FILTER);
+         }
+@@ -264,6 +264,10 @@ public abstract class VideoLoader extends CursorLoader implements CompatAndSDKCu
+         return sb.toString();
+     }
+ 
++    protected boolean shouldHideWatchedVideos() {
++        return LoaderUtils.mustHideWatchedVideo() || mForceHideVideos;
++    }
++
+     public Loader<Cursor> getV4CursorLoader(boolean detailed, boolean hideWatchedVideos){
+         mIsDetailed = detailed;
+         mForceHideVideos = hideWatchedVideos;
+diff --git a/src/main/java/com/archos/mediacenter/video/browser/loader/VideosInFolderLoader.java b/src/main/java/com/archos/mediacenter/video/browser/loader/VideosInFolderLoader.java
+index 6c15000..82341f3 100644
+--- a/src/main/java/com/archos/mediacenter/video/browser/loader/VideosInFolderLoader.java
++++ b/src/main/java/com/archos/mediacenter/video/browser/loader/VideosInFolderLoader.java
+@@ -27,10 +27,16 @@ public class VideosInFolderLoader extends VideoLoader {
+     private static final String TAG = "VideosInFolderLoader";
+ 
+     private String mPathForVideoDbQuery;
++    private final boolean mKeepWatchedMetadata;
+ 
+     public VideosInFolderLoader(Context context, String path) {
++        this(context, path, false);
++    }
++
++    public VideosInFolderLoader(Context context, String path, boolean keepWatchedMetadata) {
+         super(context);
+ 
++        mKeepWatchedMetadata = keepWatchedMetadata;
+         mPathForVideoDbQuery = path;
+         if (!mPathForVideoDbQuery.endsWith("/")&&!mPathForVideoDbQuery.startsWith("content")) {
+             mPathForVideoDbQuery += "/";
+@@ -38,6 +44,13 @@ public class VideosInFolderLoader extends VideoLoader {
+         init();
+     }
+ 
++    @Override
++    protected boolean shouldHideWatchedVideos() {
++        // Physical folder listings already include every matching file. Filtering only
++        // the metadata would make a watched file look like an unindexed, unwatched file.
++        return !mKeepWatchedMetadata && super.shouldHideWatchedVideos();
++    }
++
+     @Override
+     public String getSelection() {
+         StringBuilder sb = new StringBuilder();
+diff --git a/src/main/java/com/archos/mediacenter/video/leanback/filebrowsing/ListingFragment.java b/src/main/java/com/archos/mediacenter/video/leanback/filebrowsing/ListingFragment.java
+index d98da92..8a425c7 100644
+--- a/src/main/java/com/archos/mediacenter/video/leanback/filebrowsing/ListingFragment.java
++++ b/src/main/java/com/archos/mediacenter/video/leanback/filebrowsing/ListingFragment.java
+@@ -454,16 +454,23 @@ public abstract class ListingFragment extends MyVerticalGridFragment implements
+         return vgp;
+     }
+ 
++    private boolean isExternalStorageFolder() {
++        return getActivity() instanceof ExtStorageListingActivity;
++    }
++
+     private ClassPresenterSelector buildFilePresenter() {
+         ClassPresenterSelector filePresenterSelector = new ClassPresenterSelector();
++        boolean externalFolder = isExternalStorageFolder();
+         switch (mDisplayMode) {
+             case GRID:
+                 filePresenterSelector.addClassPresenter(MetaFile2.class, new PosterImageCardPresenter(getActivity()));
+-                filePresenterSelector.addClassPresenter(Video.class, new PosterImageCardPresenter(getActivity()));
++                filePresenterSelector.addClassPresenter(Video.class,
++                        new PosterImageCardPresenter(getActivity(), externalFolder));
+                 break;
+             case LIST:
+                 filePresenterSelector.addClassPresenter(MetaFile2.class, new MetaFileListPresenter());
+-                filePresenterSelector.addClassPresenter(Video.class, new VideoListPresenter(true));
++                filePresenterSelector.addClassPresenter(Video.class,
++                        new VideoListPresenter(true, externalFolder));
+                 break;
+             default:
+                 throw new IllegalArgumentException("Invalid Display Mode! "+mDisplayMode);
+@@ -805,7 +812,8 @@ public abstract class ListingFragment extends MyVerticalGridFragment implements
+     @Override
+     public  Loader<Cursor> onCreateLoader(int i, Bundle bundle) {
+         // TODO For SMB we need to implement the BUCKET_ID stuff BrowserBySMB (do we?)
+-        return new VideosInFolderLoader(getActivity(), VideoUtils.getMediaLibCompatibleFilepathFromUri(mUri));
++        return new VideosInFolderLoader(getActivity(),
++                VideoUtils.getMediaLibCompatibleFilepathFromUri(mUri), isExternalStorageFolder());
+     }
+ 
+     @Override
+diff --git a/src/main/java/com/archos/mediacenter/video/leanback/presenter/FolderPlaybackProgress.java b/src/main/java/com/archos/mediacenter/video/leanback/presenter/FolderPlaybackProgress.java
+new file mode 100644
+index 0000000..2db736c
+--- /dev/null
++++ b/src/main/java/com/archos/mediacenter/video/leanback/presenter/FolderPlaybackProgress.java
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.archos.mediacenter.video.leanback.presenter;
++
++/** Map known playback metadata to the removable-storage folder's progress bar. */
++final class FolderPlaybackProgress {
++    private FolderPlaybackProgress() {
++    }
++
++    static float percent(int resumeMs, int durationMs, boolean completed, boolean watched) {
++        if (completed || (watched && resumeMs <= 0)) {
++            return 100f;
++        }
++        if (resumeMs <= 0 || durationMs <= 0) {
++            return 0f;
++        }
++        // Preserve a real partial position during a rewatch even if the watched flag remains set.
++        return Math.min(100f, 100f * resumeMs / durationMs);
++    }
++}
+diff --git a/src/main/java/com/archos/mediacenter/video/leanback/presenter/PosterImageCardPresenter.java b/src/main/java/com/archos/mediacenter/video/leanback/presenter/PosterImageCardPresenter.java
+index f05fd91..c63dc96 100644
+--- a/src/main/java/com/archos/mediacenter/video/leanback/presenter/PosterImageCardPresenter.java
++++ b/src/main/java/com/archos/mediacenter/video/leanback/presenter/PosterImageCardPresenter.java
+@@ -72,6 +72,7 @@ public class PosterImageCardPresenter extends Presenter {
+ 
+     final EpisodeDisplayMode mEpisodeDisplayMode;
+     final Drawable mErrorDrawable;
++    private final boolean mExternalFolderProgress;
+ 
+     protected Context mContext;
+ 
+@@ -199,14 +200,21 @@ public class PosterImageCardPresenter extends Presenter {
+ 
+ 
+     public PosterImageCardPresenter(Context context) {
+-        super();
+-        mEpisodeDisplayMode = EpisodeDisplayMode.FOR_GENERAL_LIST; // default
+-        mErrorDrawable = ContextCompat.getDrawable(context, R.drawable.filetype_new_video);
++        this(context, EpisodeDisplayMode.FOR_GENERAL_LIST, false);
++    }
++
++    public PosterImageCardPresenter(Context context, boolean externalFolderProgress) {
++        this(context, EpisodeDisplayMode.FOR_GENERAL_LIST, externalFolderProgress);
+     }
+ 
+     public PosterImageCardPresenter(Context context, EpisodeDisplayMode displayMode) {
+-        super();
++        this(context, displayMode, false);
++    }
++
++    private PosterImageCardPresenter(Context context, EpisodeDisplayMode displayMode,
++                                     boolean externalFolderProgress) {
+         mEpisodeDisplayMode = displayMode;
++        mExternalFolderProgress = externalFolderProgress;
+         mErrorDrawable = ContextCompat.getDrawable(context, R.drawable.filetype_new_video);
+     }
+ 
+@@ -309,7 +317,10 @@ public class PosterImageCardPresenter extends Presenter {
+             //And the ifIndexed() If its indexed we have a poster, if its NOT indexed if anything.
+             vh.updateCardView(ThumbnailRequestHandler.buildUri(video.getId()), -1, false);
+         }
+-        if (resumeMs == 0 || resumeMs == PlayerActivity.LAST_POSITION_UNKNOWN || resumeMs == PlayerActivity.LAST_POSITION_END) {
++        if (mExternalFolderProgress) {
++            vh.setResumeInPercent(FolderPlaybackProgress.percent(resumeMs, durationMs,
++                    resumeMs == PlayerActivity.LAST_POSITION_END, video.isWatched()), isLarge);
++        } else if (resumeMs == 0 || resumeMs == PlayerActivity.LAST_POSITION_UNKNOWN || resumeMs == PlayerActivity.LAST_POSITION_END) {
+             vh.setResumeInPercent(0, isLarge);
+         /*} else if (resumeMs == PlayerActivity.LAST_POSITION_END) {
+             vh.setResumeInPercent(100f, isLarge);*/
+diff --git a/src/main/java/com/archos/mediacenter/video/leanback/presenter/VideoListPresenter.java b/src/main/java/com/archos/mediacenter/video/leanback/presenter/VideoListPresenter.java
+index 608e235..a200aa7 100644
+--- a/src/main/java/com/archos/mediacenter/video/leanback/presenter/VideoListPresenter.java
++++ b/src/main/java/com/archos/mediacenter/video/leanback/presenter/VideoListPresenter.java
+@@ -36,12 +36,17 @@ import com.archos.mediaprovider.video.VideoProvider;
+ public class VideoListPresenter extends ListPresenter {
+ 
+     final private boolean mDisplayFileName;
++    private final boolean mExternalFolderProgress;
+ 
+     private View.OnLongClickListener mLongClickListener;
+ 
+     public VideoListPresenter(boolean displayFileName) {
+-        super();
++        this(displayFileName, false);
++    }
++
++    public VideoListPresenter(boolean displayFileName, boolean externalFolderProgress) {
+         mDisplayFileName = displayFileName;
++        mExternalFolderProgress = externalFolderProgress;
+     }
+ 
+     public VideoListPresenter(boolean displayFileName, View.OnLongClickListener longClickListener) {
+@@ -85,7 +90,10 @@ public class VideoListPresenter extends ListPresenter {
+             else // Non-indexed or non-scraped video
+                 vh.setContentTextVisibility(View.GONE);
+             int resumeMs = video.getResumeMs();
+-            if (resumeMs == 0 || resumeMs == PlayerActivity.LAST_POSITION_UNKNOWN) {
++            if (mExternalFolderProgress) {
++                vh.setResumeInPercent(FolderPlaybackProgress.percent(resumeMs, video.getDurationMs(),
++                        resumeMs == PlayerActivity.LAST_POSITION_END, video.isWatched()));
++            } else if (resumeMs == 0 || resumeMs == PlayerActivity.LAST_POSITION_UNKNOWN) {
+                 vh.setResumeInPercent(0f);
+             } else if (resumeMs == PlayerActivity.LAST_POSITION_END) {
+                 vh.setResumeInPercent(100f);
+diff --git a/src/test/java/com/archos/mediacenter/video/browser/loader/VideosInFolderLoaderProgressTest.java b/src/test/java/com/archos/mediacenter/video/browser/loader/VideosInFolderLoaderProgressTest.java
+new file mode 100644
+index 0000000..5915c76
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/browser/loader/VideosInFolderLoaderProgressTest.java
+@@ -0,0 +1,51 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.archos.mediacenter.video.browser.loader;
++
++import static org.junit.Assert.assertEquals;
++
++import android.app.Application;
++import android.database.Cursor;
++import android.database.sqlite.SQLiteDatabase;
++
++import com.archos.mediaprovider.video.LoaderUtils;
++import com.archos.mediaprovider.video.VideoStore.Video.VideoColumns;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.RuntimeEnvironment;
++import org.robolectric.annotation.Config;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(application = Application.class, sdk = 28, qualifiers = "land-television")
++public class VideosInFolderLoaderProgressTest {
++    @Test
++    public void keepsUsbWatchedMetadataWithoutChangingLibraryOrHiddenItems() {
++        final String folder = "/storage/ABCD-1234/Show";
++        final boolean oldPreference = LoaderUtils.mMustHideWatchedVideo;
++        try (SQLiteDatabase db = SQLiteDatabase.create(null)) {
++            db.execSQL("CREATE TABLE samples (" + VideoColumns.DATA + " TEXT, "
++                    + VideoColumns.ARCHOS_HIDDEN_BY_USER + " INTEGER, "
++                    + VideoColumns.ARCHOS_TRAKT_SEEN + " INTEGER, "
++                    + VideoColumns.BOOKMARK + " INTEGER)");
++            db.execSQL("INSERT INTO samples VALUES (?,0,NULL,-2)", new Object[]{folder + "/done.mkv"});
++            db.execSQL("INSERT INTO samples VALUES (?,0,NULL,5000)", new Object[]{folder + "/partial.mkv"});
++            db.execSQL("INSERT INTO samples VALUES (?,1,NULL,-2)", new Object[]{folder + "/hidden.mkv"});
++            db.execSQL("INSERT INTO samples VALUES (?,0,NULL,-2)", new Object[]{folder + "/subfolder/other.mkv"});
++            LoaderUtils.mMustHideWatchedVideo = true;
++            assertEquals(2, count(db, new VideosInFolderLoader(RuntimeEnvironment.getApplication(), folder, true)));
++            assertEquals(1, count(db, new VideosInFolderLoader(RuntimeEnvironment.getApplication(), folder)));
++            LoaderUtils.mMustHideWatchedVideo = false;
++            assertEquals(2, count(db, new VideosInFolderLoader(RuntimeEnvironment.getApplication(), folder, true)));
++            assertEquals(2, count(db, new VideosInFolderLoader(RuntimeEnvironment.getApplication(), folder)));
++        } finally {
++            LoaderUtils.mMustHideWatchedVideo = oldPreference;
++        }
++    }
++
++    private static int count(SQLiteDatabase db, VideosInFolderLoader loader) {
++        try (Cursor rows = db.rawQuery("SELECT * FROM samples WHERE " + loader.getSelection(), loader.getSelectionArgs())) {
++            return rows.getCount();
++        }
++    }
++}
+diff --git a/src/test/java/com/archos/mediacenter/video/leanback/presenter/ExternalFolderPosterProgressTest.java b/src/test/java/com/archos/mediacenter/video/leanback/presenter/ExternalFolderPosterProgressTest.java
+new file mode 100644
+index 0000000..d4783b5
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/leanback/presenter/ExternalFolderPosterProgressTest.java
+@@ -0,0 +1,73 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.archos.mediacenter.video.leanback.presenter;
++
++import static org.junit.Assert.assertEquals;
++import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.mockStatic;
++
++import android.app.Application;
++import android.content.Context;
++import android.graphics.Color;
++import android.graphics.drawable.ColorDrawable;
++import android.view.ContextThemeWrapper;
++import android.view.View;
++import android.widget.FrameLayout;
++
++import androidx.leanback.widget.Presenter;
++
++import com.archos.environment.ArchosUtils;
++import com.archos.mediacenter.video.R;
++import com.archos.mediacenter.video.browser.adapters.object.Video;
++import com.archos.mediacenter.video.player.PlayerActivity;
++import com.squareup.picasso.Picasso;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.mockito.MockedStatic;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.RuntimeEnvironment;
++import org.robolectric.annotation.Config;
++import org.robolectric.util.ReflectionHelpers;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(application = Application.class, sdk = 28, qualifiers = "land-television-xhdpi")
++public class ExternalFolderPosterProgressTest {
++    @Test
++    public void missingArtworkKeepsFolderProgressAndDoesNotChangeOtherPosterCards() {
++        Application app = RuntimeEnvironment.getApplication();
++        ArchosUtils.setGlobalContext(app);
++        Context context = new ContextThemeWrapper(app, R.style.MyLeanbackTheme);
++        try (MockedStatic<Picasso> picasso = mockStatic(Picasso.class)) {
++            picasso.when(Picasso::get).thenReturn(mock(Picasso.class, RETURNS_DEEP_STUBS));
++            PosterImageCardPresenter folder = new PosterImageCardPresenter(context, true);
++            Presenter.ViewHolder holder = folder.onCreateViewHolder(new FrameLayout(context));
++            View bar = holder.view.findViewById(R.id.resume_bar);
++
++            folder.onBindViewHolder(holder, video(1, PlayerActivity.LAST_POSITION_END));
++            assertEquals(folder.getWidth(context), bar.getLayoutParams().width);
++            PosterImageCardPresenter.PicassoImageCardViewTarget target =
++                    ReflectionHelpers.getField(holder, "mImageCardViewTarget");
++            target.onBitmapFailed(new IllegalStateException("No thumbnail"), new ColorDrawable(Color.BLACK));
++            assertEquals(folder.getWidth(context), bar.getLayoutParams().width);
++
++            folder.onBindViewHolder(holder, video(2, 50_000));
++            assertEquals(folder.getWidth(context) / 2, bar.getLayoutParams().width);
++            target.onBitmapFailed(new IllegalStateException("No thumbnail"), new ColorDrawable(Color.BLACK));
++            assertEquals(folder.getWidth(context) / 2, bar.getLayoutParams().width);
++
++            folder.onBindViewHolder(holder, video(3, PlayerActivity.LAST_POSITION_UNKNOWN));
++            assertEquals(0, bar.getLayoutParams().width);
++
++            PosterImageCardPresenter other = new PosterImageCardPresenter(context);
++            Presenter.ViewHolder otherHolder = other.onCreateViewHolder(new FrameLayout(context));
++            other.onBindViewHolder(otherHolder, video(1, PlayerActivity.LAST_POSITION_END));
++            assertEquals(0, otherHolder.view.findViewById(R.id.resume_bar).getLayoutParams().width);
++        }
++    }
++
++    private static Video video(int id, int resume) {
++        return new Video(id, "/storage/ABCD-1234/Show/ep" + id + ".mkv", "Episode " + id,
++                null, 100_000, resume, 0, 0, false, false, false, false, 0, 0);
++    }
++}
+diff --git a/src/test/java/com/archos/mediacenter/video/leanback/presenter/FolderPlaybackProgressTest.java b/src/test/java/com/archos/mediacenter/video/leanback/presenter/FolderPlaybackProgressTest.java
+new file mode 100644
+index 0000000..ea007c3
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/leanback/presenter/FolderPlaybackProgressTest.java
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: Apache-2.0
++package com.archos.mediacenter.video.leanback.presenter;
++
++import static org.junit.Assert.assertEquals;
++
++import org.junit.Test;
++
++public class FolderPlaybackProgressTest {
++    @Test
++    public void completedAndManuallyWatchedFilesShowFullProgressWithoutDuration() {
++        assertEquals(100f, FolderPlaybackProgress.percent(-2, 0, true, false), 0f);
++        assertEquals(100f, FolderPlaybackProgress.percent(-1, -1, false, true), 0f);
++    }
++
++    @Test
++    public void partialAndRewatchProgressUseActualPosition() {
++        assertEquals(30f, FolderPlaybackProgress.percent(30_000, 100_000, false, false), 0f);
++        assertEquals(20f, FolderPlaybackProgress.percent(20_000, 100_000, false, true), 0f);
++    }
++
++    @Test
++    public void neverWatchedAndUnindexedFilesHaveNoInventedProgress() {
++        assertEquals(0f, FolderPlaybackProgress.percent(0, 100_000, false, false), 0f);
++        assertEquals(0f, FolderPlaybackProgress.percent(-1, -1, false, false), 0f);
++        assertEquals(0f, FolderPlaybackProgress.percent(5000, 0, false, false), 0f);
++    }
++
++    @Test
++    public void inconsistentPositionsAreClampedToTheBarWidth() {
++        assertEquals(100f, FolderPlaybackProgress.percent(Integer.MAX_VALUE, 10, false, false), 0f);
++    }
++}

@@ -1,0 +1,336 @@
+diff --git a/src/main/java/com/archos/mediacenter/video/browser/Browser.java b/src/main/java/com/archos/mediacenter/video/browser/Browser.java
+index 4cb8f12..bc0ae91 100644
+--- a/src/main/java/com/archos/mediacenter/video/browser/Browser.java
++++ b/src/main/java/com/archos/mediacenter/video/browser/Browser.java
+@@ -441,42 +441,23 @@ public abstract class Browser extends Fragment implements AbsListView.OnScrollLi
+      */
+     /**
+      * AppCompat toolbar/action-mode action buttons (e.g. the overflow "more" button) default to
+-     * non-focusable while the window is in touch mode, which strands D-pad/remote navigation on
+-     * TV devices that also report touch capability. Force every actually clickable descendant
+-     * (the real action buttons, not their container ViewGroups) focusable, wire D-pad DOWN to
+-     * bring focus back to the grid (since these system-managed views don't share the grid's key
+-     * listener), and return the first one found so it can be given initial focus
++     * non-focusable while the window is in touch mode. Make the actionable
++     * descendants focusable for UP from the grid. DOWN is handled by MainActivity
++     * using the currently displayed browser, not a view captured on an earlier UP.
+      * (nova-video-player/aos-AVP#1952, #1797).
+      */
+-    private static View makeClickableDescendantsFocusable(View view, final AbsListView returnFocusTo) {
+-        if (view == null) return null;
++    private static View makeClickableDescendantsFocusable(View view) {
++        if (view == null || !view.isShown()) return null;
+         View firstFocusable = null;
+-        if (view.isClickable()) {
++        if (view.isEnabled() && view.isClickable()) {
+             view.setFocusable(true);
+             view.setFocusableInTouchMode(true);
+-            view.setOnKeyListener(new OnKeyListener() {
+-                @Override
+-                public boolean onKey(View v, int keyCode, KeyEvent event) {
+-                    if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+-                            && returnFocusTo != null) {
+-                        if (log.isDebugEnabled())
+-                            log.debug("barKey: returnFocusTo=" + returnFocusTo + " focusable=" + returnFocusTo.isFocusable()
+-                                    + " selectedPosition=" + returnFocusTo.getSelectedItemPosition());
+-                        boolean result = returnFocusTo.requestFocus();
+-                        if (log.isDebugEnabled())
+-                            log.debug("barKey: returnFocusTo.requestFocus()=" + result + " isFocused=" + returnFocusTo.isFocused()
+-                                    + " selectedPositionAfter=" + returnFocusTo.getSelectedItemPosition());
+-                        return result;
+-                    }
+-                    return false;
+-                }
+-            });
+             firstFocusable = view;
+         }
+         if (view instanceof ViewGroup) {
+             ViewGroup group = (ViewGroup) view;
+             for (int i = 0; i < group.getChildCount(); i++) {
+-                View childFocusable = makeClickableDescendantsFocusable(group.getChildAt(i), returnFocusTo);
++                View childFocusable = makeClickableDescendantsFocusable(group.getChildAt(i));
+                 if (firstFocusable == null) firstFocusable = childFocusable;
+             }
+         }
+@@ -530,7 +511,7 @@ public abstract class Browser extends Fragment implements AbsListView.OnScrollLi
+                             log.debug("onKey: barToFocus=" + barToFocus + " childCount="
+                                     + (barToFocus instanceof ViewGroup ? ((ViewGroup) barToFocus).getChildCount() : -1));
+                         if (barToFocus != null) {
+-                            View clickableTarget = makeClickableDescendantsFocusable(barToFocus, mArchosGridView);
++                            View clickableTarget = makeClickableDescendantsFocusable(barToFocus);
+                             if (log.isDebugEnabled())
+                                 log.debug("onKey: clickableTarget=" + clickableTarget);
+                             if (clickableTarget != null) {
+diff --git a/src/main/java/com/archos/mediacenter/video/browser/LegacyBrowserDpadFocus.java b/src/main/java/com/archos/mediacenter/video/browser/LegacyBrowserDpadFocus.java
+new file mode 100644
+index 0000000..bf9dacc
+--- /dev/null
++++ b/src/main/java/com/archos/mediacenter/video/browser/LegacyBrowserDpadFocus.java
+@@ -0,0 +1,54 @@
++// Copyright 2017 Archos SA
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//      http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package com.archos.mediacenter.video.browser;
++
++import android.view.KeyEvent;
++import android.view.View;
++import android.view.ViewParent;
++import android.widget.AbsListView;
++
++/** Focus routing between Legacy UI action bars and the currently visible file view. */
++final class LegacyBrowserDpadFocus {
++    private LegacyBrowserDpadFocus() {}
++
++    static boolean isDownPress(KeyEvent event) {
++        return event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN
++                && event.getAction() == KeyEvent.ACTION_DOWN
++                && event.getRepeatCount() == 0
++                && event.hasNoModifiers();
++    }
++
++    static boolean isFocusInBar(View focus, View toolbar, View actionModeBar) {
++        return focus != null && !focus.onCheckIsTextEditor()
++                && (isInside(focus, toolbar) || isInside(focus, actionModeBar));
++    }
++
++    private static boolean isInside(View focus, View bar) {
++        if (bar == null || !bar.isShown()) return false;
++        View current = focus;
++        while (current != null) {
++            if (current == bar) return true;
++            ViewParent parent = current.getParent();
++            current = parent instanceof View ? (View) parent : null;
++        }
++        return false;
++    }
++
++    static boolean focusItems(AbsListView items) {
++        return items != null && items.isAttachedToWindow() && items.isShown()
++                && items.isEnabled() && items.getCount() > 0
++                && items.requestFocus(View.FOCUS_DOWN);
++    }
++}
+diff --git a/src/main/java/com/archos/mediacenter/video/browser/MainActivity.java b/src/main/java/com/archos/mediacenter/video/browser/MainActivity.java
+index 75f8084..fdef6f9 100644
+--- a/src/main/java/com/archos/mediacenter/video/browser/MainActivity.java
++++ b/src/main/java/com/archos/mediacenter/video/browser/MainActivity.java
+@@ -1089,9 +1089,7 @@ public class MainActivity extends BrowserActivity implements ExternalPlayerWithR
+ 
+     // ====================== UiChoiceDialog ====================
+ 
+-    // Only used to skip the UiChoiceDialog check for a few hardware keys; it does not consume
+-    // or otherwise intercept the BACK event (always delegates to super), so there is no
+-    // OnBackPressedCallback/predictive-back equivalent to migrate to here.
++    // BACK always delegates to super. Only DOWN from a Legacy UI toolbar can be consumed here.
+     @SuppressLint("GestureBackNavigation")
+     @Override
+     public boolean dispatchKeyEvent(KeyEvent ev) {
+@@ -1115,9 +1113,28 @@ public class MainActivity extends BrowserActivity implements ExternalPlayerWithR
+         if (!ignore) {
+             checkUiChoice(ev);
+         }
++        if (focusBrowserFromActionBar(ev)) {
++            return true;
++        }
+         return super.dispatchKeyEvent(ev);
+     }
+ 
++    private boolean focusBrowserFromActionBar(KeyEvent event) {
++        if (!LegacyBrowserDpadFocus.isDownPress(event)
++                || !hasWindowFocus() || safeIsDrawerOpen()
++                || (mSearchItem != null && mSearchItem.isActionViewExpanded())) {
++            return false;
++        }
++        View decor = getWindow().getDecorView();
++        View actionModeBar = decor.findViewById(androidx.appcompat.R.id.action_mode_bar);
++        if (!LegacyBrowserDpadFocus.isFocusInBar(decor.findFocus(), findViewById(R.id.main_toolbar), actionModeBar)) {
++            return false;
++        }
++        Fragment content = getSupportFragmentManager().findFragmentById(R.id.content);
++        return content instanceof Browser && content.isVisible()
++                && LegacyBrowserDpadFocus.focusItems(((Browser) content).mArchosGridView);
++    }
++
+     @Override
+     public boolean dispatchTouchEvent(MotionEvent ev) {
+         checkUiChoice(ev);
+diff --git a/src/test/java/com/archos/mediacenter/video/browser/LegacyBrowserDpadFocusApi28Test.java b/src/test/java/com/archos/mediacenter/video/browser/LegacyBrowserDpadFocusApi28Test.java
+new file mode 100644
+index 0000000..3ef11ea
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/browser/LegacyBrowserDpadFocusApi28Test.java
+@@ -0,0 +1,163 @@
++// Copyright 2017 Archos SA
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//      http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package com.archos.mediacenter.video.browser;
++
++import static org.junit.Assert.assertFalse;
++import static org.junit.Assert.assertTrue;
++import static org.robolectric.Shadows.shadowOf;
++
++import android.app.Activity;
++import android.os.Looper;
++import android.view.KeyEvent;
++import android.view.View;
++import android.widget.AbsListView;
++import android.widget.ArrayAdapter;
++import android.widget.Button;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++import android.widget.GridView;
++import android.widget.LinearLayout;
++import android.widget.ListView;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.Robolectric;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.Config;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 28, manifest = Config.NONE, application = android.app.Application.class)
++public class LegacyBrowserDpadFocusApi28Test {
++    private static KeyEvent down() {
++        return new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN);
++    }
++
++    @Test
++    public void toolbarDownUsesVisibleListThenSwappedGridAndNewFolder() {
++        try (var controller = Robolectric.buildActivity(FocusActivity.class).setup()) {
++            FocusActivity activity = controller.get();
++            ListView list = new ListView(activity);
++            activity.show(list, "Season 1");
++            assertTrue(activity.toolbarButton.requestFocus());
++            assertTrue(activity.dispatchKeyEvent(down()));
++            assertTrue(list.hasFocus());
++
++            GridView grid = new GridView(activity);
++            grid.setNumColumns(2);
++            activity.show(grid, "Episode 1", "Episode 2");
++            assertTrue(activity.toolbarButton.requestFocus());
++            assertTrue(activity.dispatchKeyEvent(down()));
++            assertTrue(grid.hasFocus());
++            assertFalse(list.isAttachedToWindow());
++
++            ListView nested = new ListView(activity);
++            activity.show(nested, "Episode 1");
++            activity.actionModeBar.setVisibility(View.VISIBLE);
++            activity.layoutScreen();
++            assertTrue(activity.actionModeButton.requestFocus());
++            assertTrue(activity.dispatchKeyEvent(down()));
++            assertTrue(nested.hasFocus());
++            assertFalse(grid.isAttachedToWindow());
++        }
++    }
++
++    @Test
++    public void downDoesNotStealSearchAndDoesNotUseHiddenDetachedOrEmptyContent() {
++        try (var controller = Robolectric.buildActivity(FocusActivity.class).setup()) {
++            FocusActivity activity = controller.get();
++            ListView list = new ListView(activity);
++            activity.show(list, "Folder");
++            EditText editor = new EditText(activity);
++            activity.toolbar.addView(editor);
++            activity.layoutScreen();
++            assertTrue(editor.requestFocus());
++            assertFalse(LegacyBrowserDpadFocus.isFocusInBar(editor, activity.toolbar, activity.actionModeBar));
++
++            list.setVisibility(View.GONE);
++            assertFalse(LegacyBrowserDpadFocus.focusItems(list));
++            activity.show(new ListView(activity));
++            assertFalse(LegacyBrowserDpadFocus.focusItems(activity.items));
++            assertFalse(LegacyBrowserDpadFocus.focusItems(list));
++        }
++    }
++
++    @Test
++    public void onlyInitialUnmodifiedDownIsRouted() {
++        assertTrue(LegacyBrowserDpadFocus.isDownPress(down()));
++        assertFalse(LegacyBrowserDpadFocus.isDownPress(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN)));
++        assertFalse(LegacyBrowserDpadFocus.isDownPress(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)));
++        assertFalse(LegacyBrowserDpadFocus.isDownPress(
++                new KeyEvent(0, 1, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 1)));
++        assertFalse(LegacyBrowserDpadFocus.isDownPress(
++                new KeyEvent(0, 1, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0, KeyEvent.META_SHIFT_ON)));
++    }
++
++    public static class FocusActivity extends Activity {
++        LinearLayout toolbar;
++        LinearLayout actionModeBar;
++        Button toolbarButton;
++        Button actionModeButton;
++        FrameLayout content;
++        AbsListView items;
++
++        @Override
++        protected void onCreate(android.os.Bundle state) {
++            super.onCreate(state);
++            LinearLayout root = new LinearLayout(this);
++            root.setOrientation(LinearLayout.VERTICAL);
++            toolbar = new LinearLayout(this);
++            toolbarButton = new Button(this);
++            toolbarButton.setFocusableInTouchMode(true);
++            toolbar.addView(toolbarButton);
++            root.addView(toolbar);
++            actionModeBar = new LinearLayout(this);
++            actionModeButton = new Button(this);
++            actionModeButton.setFocusableInTouchMode(true);
++            actionModeBar.addView(actionModeButton);
++            actionModeBar.setVisibility(View.GONE);
++            root.addView(actionModeBar);
++            content = new FrameLayout(this);
++            root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
++            setContentView(root);
++        }
++
++        void show(AbsListView view, String... labels) {
++            content.removeAllViews();
++            items = view;
++            view.setFocusableInTouchMode(true);
++            view.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels));
++            content.addView(view, new FrameLayout.LayoutParams(-1, -1));
++            layoutScreen();
++        }
++
++        void layoutScreen() {
++            shadowOf(Looper.getMainLooper()).idle();
++            View decor = getWindow().getDecorView();
++            decor.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
++                    View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
++            decor.layout(0, 0, 1280, 720);
++        }
++
++        @Override
++        public boolean dispatchKeyEvent(KeyEvent event) {
++            if (LegacyBrowserDpadFocus.isDownPress(event)
++                    && LegacyBrowserDpadFocus.isFocusInBar(getWindow().getDecorView().findFocus(), toolbar, actionModeBar)
++                    && LegacyBrowserDpadFocus.focusItems(items)) {
++                return true;
++            }
++            return super.dispatchKeyEvent(event);
++        }
++    }
++}
