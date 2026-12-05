@@ -7,6 +7,7 @@ Based on the official [NOVA Video Player v6.6.9 release](https://github.com/nova
 - `patches/Video-tv-usb-progress.patch`: playback progress in legacy USB/SD folders on the TV interface, without changing indexing or recording policy.
 - `patches/Video-legacy-browser-dpad.patch`: move D-pad focus from Legacy UI action bars to the currently displayed list or grid.
 - `patches/Video-tv-format-navigation.patch`: test and retain focus recovery when TV zoom menu formats change.
+- `patches/Video-tv-smooth-zoom.patch`: keep a single output for compatible Android 9 TV SDR during format and zoom changes; retain native output for HDR, stereo, effects and unsupported devices.
 - `patches/packaging-overlay-*.patch`: separate `org.courville.nova.zoom.next` application identity, ARM splits and associated packaging.
 - `inputs.py`: verifies the official manifest and both official release APK hashes, extracts their 20 non-Sentry libraries per ABI, and checks all 22 output APK libraries against the official ABI's bytes. The other two come from the pinned project's Maven dependencies. This reuses exact official native binaries rather than rebuilding them; official inputs and applicable source/license references are in the upstream release and its manifest.
 

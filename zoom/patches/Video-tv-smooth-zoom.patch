@@ -1,0 +1,274 @@
+diff --git a/src/main/java/com/archos/mediacenter/video/player/LegacyTvManualZoom.java b/src/main/java/com/archos/mediacenter/video/player/LegacyTvManualZoom.java
+index 2b196d80..73369199 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/LegacyTvManualZoom.java
++++ b/src/main/java/com/archos/mediacenter/video/player/LegacyTvManualZoom.java
+@@ -8,8 +8,8 @@ final class LegacyTvManualZoom {
+     private LegacyTvManualZoom() {}
+ 
+     static boolean useTexture(int sdk, boolean television, boolean normalOutput,
+-            boolean manualActive, boolean safeSdr, boolean outputRejected) {
+-        return sdk == 28 && television && normalOutput && manualActive && safeSdr && !outputRejected;
++            boolean safeSdr, boolean outputRejected) {
++        return sdk == 28 && television && normalOutput && safeSdr && !outputRejected;
+     }
+ 
+     static boolean isSafeSdr(int transfer, String format, int stereoMode) {
+diff --git a/src/main/java/com/archos/mediacenter/video/player/Player.java b/src/main/java/com/archos/mediacenter/video/player/Player.java
+index c9450223..fda96055 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/Player.java
++++ b/src/main/java/com/archos/mediacenter/video/player/Player.java
+@@ -501,24 +501,28 @@ public class Player implements IPlayerControl,
+         updateManualZoomOutput();
+     }
+ 
+-    void updateManualZoomOutput() {
+-        if (mSurfaceController == null || mPlaybackEnding || mUri == null) return;
+-        boolean current = mSurfaceController.isDirectZoomOutput();
+-        // While reopening the same producer, a temporary metadata reset must not
+-        // switch the decoder back. A manual exit can still switch immediately.
+-        if (mAllowDirectTvZoom && !mDirectZoomRejected && mSurfaceController.isManualZoomActive()
+-                && !mMetadataReady) return;
+-        boolean want = mAllowDirectTvZoom
++    private boolean wantsDirectZoomOutput() {
++        return mAllowDirectTvZoom
+                 && mSurfaceController.canUseDirectZoomOutput(mDirectZoomSdr, mDirectZoomRejected);
+-        if (current == want) return;
+-        int target = mTargetState;
+-        saveUri();
+-        suspendForSurface();
++    }
++
++    private boolean updateManualZoomOutput() {
++        if (mSurfaceController == null || mPlaybackEnding || mUri == null) return false;
++        if (!mMetadataReady && mAllowDirectTvZoom && !mDirectZoomRejected) return false;
++        boolean want = wantsDirectZoomOutput();
++        if (mSurfaceController.isDirectZoomOutput() == want) return false;
++
++        // On initial prepare, playback has not started. Retain the original
++        // resume position rather than replacing it with the probe's position.
++        if (!mSessionPrepared) {
++            closeCurrentPlayer();
++        } else {
++            suspendForSurface();
++        }
+         mSurfaceHolder = null;
+         clearDirectZoomProducer();
+-        restoreUri(false);
+-        mTargetState = target;
+         mSurfaceController.setDirectZoomOutput(want);
++        return true;
+     }
+ 
+     private void clearDirectZoomProducer() {
+@@ -1555,13 +1559,13 @@ public class Player implements IPlayerControl,
+             }
+             mVideoMetadata.setData(data);
+             VideoMetadata.VideoTrack video = mVideoMetadata.getVideoTrack();
++            boolean wasSdr = mDirectZoomSdr;
+             if (video != null && video.format != null && !video.format.isEmpty()) {
+                 // Subtitle/audio-only metadata updates reset VideoMetadata's track
+                 // list. Keep the last classification until new video data arrives.
+                 mDirectZoomSdr = LegacyTvManualZoom.isSafeSdr(video.colorTrc, video.format, video.s3dMode);
+             }
+-            if (mSurfaceController != null && mSurfaceController.isManualZoomActive()
+-                    && data.has(IMediaPlayer.METADATA_KEY_NB_VIDEO_TRACK)) {
++            if (mSessionPrepared && wasSdr != mDirectZoomSdr) {
+                 // Do not close the producer in the middle of its metadata callback.
+                 mHandler.post(() -> {
+                     if (mp == mMediaPlayer) updateManualZoomOutput();
+@@ -1608,8 +1612,25 @@ public class Player implements IPlayerControl,
+             onAudioOutputChanged();
+             return;
+         }
+-        mResumeCtx.onPrepared();
++        if (mSurfaceController != null && mSurfaceController.isDirectZoomOutput() != wantsDirectZoomOutput()) {
++            // Select the renderer before the first onPrepared reaches the UI.
++            // Do not release the probe decoder inside its own callback or let
++            // a user play request start it while the render choice is pending.
++            mCurrentState = STATE_PREPARING;
++            mHandler.post(() -> {
++                if (mPlaybackEnding || mp != mMediaPlayer) return;
++                if (!updateManualZoomOutput()) {
++                    mCurrentState = STATE_PREPARED;
++                    finishPrepared();
++                }
++            });
++            return;
++        }
++        finishPrepared();
++    }
+ 
++    private void finishPrepared() {
++        mResumeCtx.onPrepared();
+         if (mWindow != null) {
+ 
+             View v = mWindow.getDecorView();
+@@ -1748,11 +1769,6 @@ public class Player implements IPlayerControl,
+         mSurfaceController.setVideoSize(mVideoWidth, mVideoHeight, mVideoAspect);
+         if (mEffectRenderer != null)
+                 mEffectRenderer.setVideoSize(mVideoWidth, mVideoHeight, mVideoAspect);
+-        if (mMetadataReady && mSurfaceController.isManualZoomActive()) {
+-            mHandler.post(() -> {
+-                if (mp == mMediaPlayer) updateManualZoomOutput();
+-            });
+-        }
+     }
+ 
+     public void onVideoAspectChanged(IMediaPlayer mp, double aspect) {
+diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+index 4a7a5f2b..16423591 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
++++ b/src/main/java/com/archos/mediacenter/video/player/PlayerActivity.java
+@@ -5125,7 +5125,6 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+             editor.apply(); // commit is blocking .. avoid
+             // Update the subtitle layout when the video format changes
+             mSubtitleManager.updateSubtitleLayout();
+-            if (mPlayer != null) mPlayer.updateManualZoomOutput();
+             if (isTVMode || TVUtils.isTV(PlayerActivity.this))
+                 mPreferences.edit().putBoolean(KEY_PLAYER_MANUAL_ZOOM_ACTIVE, false).apply();
+             // A format change also resets the zoom: refresh the zoom indicators, show the new format.
+@@ -5139,7 +5138,6 @@ public class PlayerActivity extends AppCompatActivity implements PlayerControlle
+             if (log.isDebugEnabled()) log.debug("onZoomChanged: zoom={}", zoomPercent);
+             if (mPlayerController != null) mPlayerController.updateFormat();
+             updateZoomMenuItem();
+-            if (mPlayer != null) mPlayer.updateManualZoomOutput();
+             if (!mRestoringZoom) {
+                 if (isTVMode || TVUtils.isTV(PlayerActivity.this)) {
+                     mPreferences.edit()
+diff --git a/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java b/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java
+index e366be1f..9bda538d 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java
++++ b/src/main/java/com/archos/mediacenter/video/player/SurfaceController.java
+@@ -252,7 +252,7 @@ public class SurfaceController {
+                 && !mEffectEnable && mEffectType == VideoEffect.EFFECT_NONE
+                 && mEffectMode == VideoEffect.NORMAL_2D_MODE && !mHdmiPlugged && !mProjectorMode;
+         return LegacyTvManualZoom.useTexture(Build.VERSION.SDK_INT, mLegacyTvDevice, normal,
+-                isManualZoomActive(), sdr, outputRejected);
++                sdr, outputRejected);
+     }
+ 
+     boolean isDirectZoomOutput() { return mDirectZoomOutput; }
+@@ -491,8 +491,6 @@ public class SurfaceController {
+ 
+     public int getZoomPercent() { return mZoomPercent; }
+ 
+-    boolean isManualZoomActive() { return isPictureAdjusted(); }
+-
+     private static int clampPercent(int percent) {
+         return Math.max(ZOOM_MIN_PERCENT, Math.min(ZOOM_MAX_PERCENT, percent));
+     }
+@@ -742,7 +740,7 @@ public class SurfaceController {
+ 
+         if (log.isDebugEnabled()) log.debug("CONFIG updateSurface: setFixedSize({},{})", vw, vh);
+ 
+-        if (mSurfaceView != null) mSurfaceView.getHolder().setFixedSize(vw, vh);
++        if (mView == mSurfaceView) mSurfaceView.getHolder().setFixedSize(vw, vh);
+ 
+         dcw = Math.round(dcw  / cropW);
+         dch = Math.round(dch / cropH);
+@@ -815,11 +813,17 @@ public class SurfaceController {
+                 Matrix matrix = new Matrix();
+                 matrix.setScale(transform.scaleX, transform.scaleY, transform.pivotX, transform.pivotY);
+                 mDirectZoomView.setTransform(matrix);
++                // Zoom changes the picture matrix, not the decoder output buffer.
++                boolean changed = lp.width != dcwMax || lp.height != dchMax;
+                 lp.width = dcwMax;
+                 lp.height = dchMax;
+-                if (lp instanceof ViewGroup.MarginLayoutParams margins)
++                if (lp instanceof ViewGroup.MarginLayoutParams margins
++                        && (margins.leftMargin != mMarginLeft || margins.topMargin != mMarginTop
++                        || margins.rightMargin != 0 || margins.bottomMargin != 0)) {
+                     margins.setMargins(mMarginLeft, mMarginTop, 0, 0);
+-                mDirectZoomView.setLayoutParams(lp);
++                    changed = true;
++                }
++                if (changed) mDirectZoomView.setLayoutParams(lp);
+             }
+         } else if (lp instanceof ViewGroup.MarginLayoutParams marginParams) {
+             if (log.isDebugEnabled()) log.debug("MARC works with MarginLayoutParams");
+diff --git a/src/test/java/com/archos/mediacenter/video/player/LegacyTvManualZoomApi28Test.java b/src/test/java/com/archos/mediacenter/video/player/LegacyTvManualZoomApi28Test.java
+index 1acdf239..b8986803 100644
+--- a/src/test/java/com/archos/mediacenter/video/player/LegacyTvManualZoomApi28Test.java
++++ b/src/test/java/com/archos/mediacenter/video/player/LegacyTvManualZoomApi28Test.java
+@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
+ import static org.junit.Assert.assertSame;
+ import static org.junit.Assert.assertTrue;
+ import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.verifyNoInteractions;
+ 
+ import android.app.Activity;
+ import android.app.Application;
+@@ -83,6 +84,49 @@ public class LegacyTvManualZoomApi28Test {
+         assertSame(root.findViewById(R.id.surface_view), surface.getView());
+     }
+ 
++    @Test
++    public void zoomAcrossOneHundredAndStretchRetainTheSameDecoderSurface() throws Exception {
++        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        ViewGroup root = (ViewGroup) LayoutInflater.from(activity).inflate(R.layout.player, null);
++        activity.setContentView(root);
++        SurfaceController surface = new SurfaceController(root);
++        Player player = emptyPlayer();
++        ReflectionHelpers.setField(player, "mContext", activity);
++        ReflectionHelpers.setField(player, "mHandler", new Handler(Looper.getMainLooper()));
++        ReflectionHelpers.setField(player, "mSurfaceController", surface);
++        surface.setTextureCallback(player);
++        surface.setScreenSize(1920, 1080);
++        surface.setVideoSize(1920, 800, 1.0);
++        surface.setDirectZoomOutput(true);
++        TextureView view = root.findViewById(R.id.manual_zoom_texture);
++        SurfaceTexture texture = new SurfaceTexture(9);
++        try {
++            view.getSurfaceTextureListener().onSurfaceTextureAvailable(texture, 1920, 1080);
++            IMediaPlayer decoder = mock(IMediaPlayer.class);
++            ReflectionHelpers.setField(player, "mMediaPlayer", decoder);
++            surface.setMediaPlayer(decoder);
++            for (int ratio : new int[]{100, 101, 102, 101, 100, 99, 100, 101}) {
++                surface.setZoomPercent(ratio);
++                assertSame(view, surface.getView());
++                assertSame(texture, ReflectionHelpers.getField(player, "mVideoTexture"));
++                assertSame(decoder, ReflectionHelpers.getField(player, "mMediaPlayer"));
++            }
++            surface.setVideoFormat(SurfaceController.VideoFormat.STRETCH);
++            assertEquals(100, surface.getZoomPercent());
++            assertEquals(1920, surface.getViewWidth());
++            assertEquals(1080, surface.getViewHeight());
++            surface.setVideoFormat(SurfaceController.VideoFormat.AUTO);
++            assertSame(view, surface.getView());
++            assertSame(texture, ReflectionHelpers.getField(player, "mVideoTexture"));
++            assertSame(decoder, ReflectionHelpers.getField(player, "mMediaPlayer"));
++            assertEquals(1920, view.getLayoutParams().width);
++            assertEquals(1080, view.getLayoutParams().height);
++            verifyNoInteractions(decoder);
++        } finally {
++            texture.release();
++        }
++    }
++
+     @Test
+     public void directCallbackBindsRawProducerAndClearsOnlyThatTextureOnDestroy() throws Exception {
+         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+diff --git a/test/LegacyTvManualZoomTest.java b/test/LegacyTvManualZoomTest.java
+index 6fcacc8d..9017f389 100644
+--- a/test/LegacyTvManualZoomTest.java
++++ b/test/LegacyTvManualZoomTest.java
+@@ -3,13 +3,12 @@ package com.archos.mediacenter.video.player;
+ 
+ public final class LegacyTvManualZoomTest {
+     public static void main(String[] args) {
+-        check(LegacyTvManualZoom.useTexture(28, true, true, true, true, false));
+-        check(!LegacyTvManualZoom.useTexture(29, true, true, true, true, false));
+-        check(!LegacyTvManualZoom.useTexture(28, false, true, true, true, false));
+-        check(!LegacyTvManualZoom.useTexture(28, true, false, true, true, false));
+-        check(!LegacyTvManualZoom.useTexture(28, true, true, false, true, false));
+-        check(!LegacyTvManualZoom.useTexture(28, true, true, true, false, false));
+-        check(!LegacyTvManualZoom.useTexture(28, true, true, true, true, true));
++        check(LegacyTvManualZoom.useTexture(28, true, true, true, false));
++        check(!LegacyTvManualZoom.useTexture(29, true, true, true, false));
++        check(!LegacyTvManualZoom.useTexture(28, false, true, true, false));
++        check(!LegacyTvManualZoom.useTexture(28, true, false, true, false));
++        check(!LegacyTvManualZoom.useTexture(28, true, true, false, false));
++        check(!LegacyTvManualZoom.useTexture(28, true, true, true, true));
+         check(LegacyTvManualZoom.isSafeSdr(1, "H.265", 0));
+         check(LegacyTvManualZoom.isSafeSdr(0, "H.264", 0));
+         check(LegacyTvManualZoom.isSafeSdr(2, "AVC", 0));

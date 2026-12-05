@@ -15,6 +15,7 @@ done
 git -C "$src/Video" apply "$root/patches/Video-subtitle-delay.patch"
 git -C "$src/Video" apply "$root/patches/Video-subtitle-memory-discovery.patch" "$root/patches/Video-subtitle-memory-selection.patch"
 git -C "$src/Video" apply "$root/patches/Video-zoom-renderer-fix.patch" "$root/patches/Video-tv-zoom-controls.patch" "$root/patches/Video-tv-playback-clock.patch" "$root/patches/Video-tv-format-navigation.patch" "$root/patches/Video-tv-usb-progress.patch" "$root/patches/Video-legacy-browser-dpad.patch"
+git -C "$src/Video" apply "$root/patches/Video-tv-smooth-zoom.patch"
 (
     cd "$src/Video"
     jvm=$(mktemp -d "$src/test.XXXXXX")
@@ -47,7 +48,7 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq "package: name='org.courville.nova.zoom.next'" "$out/badging-$abi.txt"
     grep -Fq "versionName='$ver-" "$out/badging-$abi.txt"
     code=$(sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p" "$out/badging-$abi.txt")
-    (( code > 2676579 ))
+    (( code > 2676848 ))
     [[ -z ${previous_abi_code:-} || "$code" == "$previous_abi_code" ]]
     previous_abi_code=$code
     grep -Fq 'leanback-launchable-activity:' "$out/badging-$abi.txt"
