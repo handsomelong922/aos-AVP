@@ -60,9 +60,10 @@ index c9450223..fda96055 100644
      }
  
      private void clearDirectZoomProducer() {
-@@ -1555,13 +1559,13 @@ public class Player implements IPlayerControl,
+@@ -1555,14 +1559,14 @@ public class Player implements IPlayerControl,
              }
              mVideoMetadata.setData(data);
+             updateFilmSpeed();
              VideoMetadata.VideoTrack video = mVideoMetadata.getVideoTrack();
 +            boolean wasSdr = mDirectZoomSdr;
              if (video != null && video.format != null && !video.format.isEmpty()) {

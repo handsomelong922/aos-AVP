@@ -4,47 +4,47 @@
   
   <default remote="github" revision="master"/>
   
-  <project name="aos-AVP" path="AVP" revision="b1ed54313d97b00b9c66c14c1ed4a160461e00a4" upstream="nova" dest-branch="nova">
+  <project name="aos-AVP" path="AVP" revision="03e76335a66b2f628e6a33f04ddfead80d91532c" upstream="nova" dest-branch="nova">
     <copyfile src="Makefile" dest="Makefile"/>
   </project>
-  <project name="aos-FileCoreLibrary" path="FileCoreLibrary" revision="5933df19ab13cab1ab581576e4fc53bc8a17e20a" upstream="v6.6" dest-branch="v6.6"/>
-  <project name="aos-MediaLib" path="MediaLib" revision="00c76b48c79b0b99b688917c5a9b8262edbfa7f2" upstream="v6.6" dest-branch="v6.6"/>
-  <project name="aos-Video" path="Video" revision="0dadd6e0656b3f52a5d6fe1e41c42bce1a64aded" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-FileCoreLibrary" path="FileCoreLibrary" revision="0b864edd9ed5ede7007f1273b484b4756895f729" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-MediaLib" path="MediaLib" revision="dabb532a4292cd4edce5629088022e02450f555b" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-Video" path="Video" revision="dfcae43fea99cd32e5faaac023047bfc570f9397" upstream="v6.6" dest-branch="v6.6"/>
   <project name="aos-audiocompress" path="native/audiocompress" revision="3a3f9324d2550bd305060e1c52b803121ea09aad" upstream="master" dest-branch="master"/>
-  <project name="aos-avos" path="native/avos" revision="21186b2993ec2acb1fe63a7c551dd6eab371cd2c" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-avos" path="native/avos" revision="15c251ddfd7b618f4ca849d01a4c0b344f4953e2" upstream="v6.6" dest-branch="v6.6"/>
   <project name="aos-boost-android-builder" path="native/boost" revision="43daa8621f4b74239d8fd52a545fe3344f0ff43c" upstream="master" dest-branch="master"/>
   <project name="aos-libnativehelper" path="native/libnativehelper" revision="ab46fb536b594b25f93611ad7ef0f27b8fc24edb" upstream="master" dest-branch="master"/>
-  <project name="aos-libtorrent-android-builder" path="native/libtorrent-android-builder" revision="7e2cd1ed460a2a6ca4f5d5e32dde8f37f0cdb431" upstream="main" dest-branch="main"/>
-  <project name="dav1d-android-builder-nobin" path="native/dav1d-android-builder" revision="4c604fd5123909a6a28b48be35f1d0bc964dc9ab" upstream="v1_5" dest-branch="v1_5"/>
-  <project name="ffmpeg-android-builder-nobin" path="native/ffmpeg-android-builder" revision="e9ce2d2511e223e11a3bb41509314007d1fc5572" upstream="v9_0" dest-branch="v9_0"/>
-  <project name="fontconfig-android-builder" path="native/fontconfig-android-builder" revision="c51ce4b686828f75cb33e11875b9d5f2b6891323" upstream="main" dest-branch="main"/>
-  <project name="harfbuzz-android-builder" path="native/harfbuzz-android-builder" revision="71fb17057890c01559675dec703440dce472a764" upstream="main" dest-branch="main"/>
+  <project name="aos-libtorrent-android-builder" path="native/libtorrent-android-builder" revision="8adb532e6cbbd7554f931ef0a49e8e52056e09c3" upstream="main" dest-branch="main"/>
+  <project name="dav1d-android-builder-nobin" path="native/dav1d-android-builder" revision="79ad303f5db7a0ebfcbd6cc3f2d77330ae8cee1d" upstream="v1_5" dest-branch="v1_5"/>
+  <project name="ffmpeg-android-builder-nobin" path="native/ffmpeg-android-builder" revision="779e0f42ae0882ac14d96b8866a2813be62ba1a4" upstream="v9_0" dest-branch="v9_0"/>
+  <project name="fontconfig-android-builder" path="native/fontconfig-android-builder" revision="daa7fba3fda3b06a68dafb74a29a710327e2970f" upstream="main" dest-branch="main"/>
+  <project name="harfbuzz-android-builder" path="native/harfbuzz-android-builder" revision="c52b79d19b8a2f34e4bf1b4540befd64c4380d87" upstream="main" dest-branch="main"/>
   <project name="libass-android-builder" path="native/libass-android-builder" revision="69919b2d3deff70d81e31902e9660f6dbc432273" upstream="main" dest-branch="main"/>
   <project name="libdovi-android-builder" path="native/libdovi-android-builder" revision="0ec1e9d249941214d1b549a11faf156a15a98d35" upstream="main" dest-branch="main"/>
-  <project name="libfreetype-android-builder" path="native/libfreetype-android-builder" revision="60784616139012a42e943929fd1bc32ecf9629a7" upstream="main" dest-branch="main"/>
-  <project name="libfribidi-android-builder" path="native/libfribidi-android-builder" revision="e4f95b0756367e9b889811502d93613bc1d679fe" upstream="main" dest-branch="main"/>
+  <project name="libfreetype-android-builder" path="native/libfreetype-android-builder" revision="6f3eb5f3a1c1a161f97c414e9872f80aa7d2dc27" upstream="main" dest-branch="main"/>
+  <project name="libfribidi-android-builder" path="native/libfribidi-android-builder" revision="025461445d47835e623aaf092fcc48aa9e50aff5" upstream="main" dest-branch="main"/>
   <project name="libmysofa-android-builder" path="native/libmysofa-android-builder" revision="dc97741d01fa3cee8c81312b24bb4414c3f85d5c" upstream="main" dest-branch="main"/>
   <project name="libpng-android-builder" path="native/libpng-android-builder" revision="e4e9d60b8543d21bbef8ae1c40404c32a06db815" upstream="main" dest-branch="main"/>
   <project name="libunibreak-android-builder" path="native/libunibreak-android-builder" revision="749c62001d13dc1996fb95e5963d72519b9d62e3" upstream="main" dest-branch="main"/>
   <project name="libxml2-android-builder" path="native/libxml2-android-builder" revision="3b34564946997af8f3ecc38a8d6842ecd8a69909" upstream="main" dest-branch="main"/>
-  <project name="openssl-android-builder-nobin" path="native/openssl-android-builder" revision="8b961fa1f0103976f8b1e33a06be492de1a95349" upstream="v4_1" dest-branch="v4_1"/>
-  <project name="opus-android-builder-nobin" path="native/opus-android-builder" revision="91e0c9d81dcb6469f2422fcac7e10b840a0e3da2" upstream="20241012" dest-branch="20241012"/>
-  <project name="prebuilt-dav1d" path="native/prebuilt/dav1d" revision="f89559d62f671881431146b94c4364e568a623c8" upstream="v1_5" dest-branch="v1_5"/>
-  <project name="prebuilt-ffmpeg" path="native/prebuilt/ffmpeg" revision="699cb5c1a51ca3327f4507b1381b367a3999841a" upstream="v9_0" dest-branch="v9_0"/>
-  <project name="prebuilt-fontconfig" path="native/prebuilt/fontconfig" revision="f1650a7dcc1426c25447828108d3d8fca9f7f2a3" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-freetype" path="native/prebuilt/freetype" revision="ed95689f3f9d89c140941cd917166df13ec4eb16" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-fribidi" path="native/prebuilt/fribidi" revision="e98837fa4125def4dd2ee9f40c66cbf7646e7eb4" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-harfbuzz" path="native/prebuilt/harfbuzz" revision="946eebc3130822bf6e620847120ff20eb81df274" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-libass" path="native/prebuilt/libass" revision="e2a856c061bfb22569b815eb7b3c5581037e208c" upstream="main" dest-branch="main"/>
+  <project name="openssl-android-builder-nobin" path="native/openssl-android-builder" revision="1d9c0795f6e10f2ed5cab8abaf4faea8c4f9e505" upstream="v4_1" dest-branch="v4_1"/>
+  <project name="opus-android-builder-nobin" path="native/opus-android-builder" revision="1bfd16d4cb00903331a2471bbbfa67ca0932b679" upstream="20241012" dest-branch="20241012"/>
+  <project name="prebuilt-dav1d" path="native/prebuilt/dav1d" revision="292281ecb2aeb3bb6c45ee31a2720f0d4743bd80" upstream="v1_5" dest-branch="v1_5"/>
+  <project name="prebuilt-ffmpeg" path="native/prebuilt/ffmpeg" revision="4b194dc61d6eddf9c4cc8a0b6b748108ad8d65cd" upstream="v9_0" dest-branch="v9_0"/>
+  <project name="prebuilt-fontconfig" path="native/prebuilt/fontconfig" revision="eefe91c409f4092af503b6c20f7ba17c27dfbf42" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-freetype" path="native/prebuilt/freetype" revision="7a2761a648f6639587c9f754e800f6a5a2af0376" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-fribidi" path="native/prebuilt/fribidi" revision="f033116664a3683c3ea29c789e5655dcbe3bc19c" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-harfbuzz" path="native/prebuilt/harfbuzz" revision="d7174592fb4c68e119f35228da1abb2bdf6a26ee" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-libass" path="native/prebuilt/libass" revision="9f82216656f9f6c33a5a1f5773be741e4424e067" upstream="main" dest-branch="main"/>
   <project name="prebuilt-libdovi" path="native/prebuilt/libdovi" revision="5ced583abb2f0889b28e708ac5752c25656a70eb" upstream="main" dest-branch="main"/>
   <project name="prebuilt-libmysofa" path="native/prebuilt/libmysofa" revision="ee9ba48ad4fb347c77d016662bc4744f5b677367" upstream="v1_3" dest-branch="v1_3"/>
-  <project name="prebuilt-libpng" path="native/prebuilt/libpng" revision="bd3a2ed5450521783451252b9fc77c25832e88d1" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-libunibreak" path="native/prebuilt/libunibreak" revision="afcf4bc13971ef204f6995c66102a891a54f96a1" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-libxml2" path="native/prebuilt/libxml2" revision="2ea77c966e41d4a9c561a5f48cf94e528739f21a" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-openssl" path="native/prebuilt/openssl" revision="a115df3031d7154de5048d15a0f75d7e047b4114" upstream="v4_1" dest-branch="v4_1"/>
-  <project name="prebuilt-opus" path="native/prebuilt/opus" revision="bd2b8d8867fb4c8d964300c5e981933140fb3170" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-torrentd" path="native/prebuilt/torrentd" revision="c97c5f52717c222c1b7b0d8d9381e876a3ccbf21" upstream="main" dest-branch="main"/>
-  <project name="prebuilt-zlib" path="native/prebuilt/zlib" revision="9652902edc3fb6d4ef2530c4e164771d704cd976" upstream="main" dest-branch="main"/>
-  <project name="torrentd-nobin" path="native/torrentd" revision="0a3e55d0e256725a8694c7fe3c23a8a927301152" upstream="master" dest-branch="master"/>
-  <project name="zlib-android-builder" path="native/zlib-android-builder" revision="d0d3cbaacb4b9e5695225afcd76d1a6d3b10c1a2" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-libpng" path="native/prebuilt/libpng" revision="582f1ae3110aacd630aac78cba07dd5512d1be61" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-libunibreak" path="native/prebuilt/libunibreak" revision="c40f2c2ea73499844b45e500f2b3bdcdefb73ad5" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-libxml2" path="native/prebuilt/libxml2" revision="5ad6454be9bd761888f44a2c75412c9c571795fa" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-openssl" path="native/prebuilt/openssl" revision="55d45c2f5179e52697609c7936d5eafd504891d9" upstream="v4_1" dest-branch="v4_1"/>
+  <project name="prebuilt-opus" path="native/prebuilt/opus" revision="e4ea54b0b995aa27e423e125932f8b178bc5324b" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-torrentd" path="native/prebuilt/torrentd" revision="b73617152f24fe5827b079e1f068283ce146c6ca" upstream="main" dest-branch="main"/>
+  <project name="prebuilt-zlib" path="native/prebuilt/zlib" revision="e39e42e434470a9b8acc84d3dde523b8cb37bdab" upstream="main" dest-branch="main"/>
+  <project name="torrentd-nobin" path="native/torrentd" revision="445a32fa940391f189ba4e5298d83cbf021ada4f" upstream="master" dest-branch="master"/>
+  <project name="zlib-android-builder" path="native/zlib-android-builder" revision="97d3aa65a0d8024430e9d82e47f26a929b465022" upstream="main" dest-branch="main"/>
 </manifest>

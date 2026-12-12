@@ -1,5 +1,5 @@
 # NOVA Zoom fork build
-Based on the official [NOVA Video Player v6.6.9 release](https://github.com/nova-video-player/aos-AVP/releases/tag/v6.6.9). The untouched release manifest pins sibling repository revisions. The Android build fetches the four needed source repositories at those pins; it never follows an upstream branch or the stale AVP submodule hints.
+Based on the official [NOVA Video Player v6.6.12 release](https://github.com/nova-video-player/aos-AVP/releases/tag/v6.6.12). The untouched release manifest pins sibling repository revisions. The Android build fetches the four needed source repositories at those pins; it never follows an upstream branch or the stale AVP submodule hints.
 
 - `patches/Video-subtitle-delay.patch`: retained subtitle delay preference, with standalone Java tests.
 - `patches/Video-zoom-renderer-fix.patch` and `Video-tv-zoom-controls.patch`: reuse upstream proportional zoom; keep the Android 9 TV compositor and the fork’s TV-first remote controls and cross-video ratio.

@@ -93,7 +93,7 @@ new file mode 100644
 index 0000000..76ff7c1
 --- /dev/null
 +++ b/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,128 @@
 +package com.archos.mediacenter.video.player.tvmenu;
 +
 +import android.app.Activity;
@@ -195,5 +195,30 @@ index 0000000..76ff7c1
 +        assertEquals(128, ratio.getInt("zoom", 100));
 +        press(menu, KeyEvent.KEYCODE_DPAD_LEFT);
 +        assertEquals(127, ratio.getInt("zoom", 100));
++    }
++
++    @Test public void televisionRatioSurvivesOpeningAnotherEpisode() {
++        com.archos.mediacenter.video.player.PlayerActivity player = Robolectric
++                .buildActivity(com.archos.mediacenter.video.player.PlayerActivity.class).get();
++        android.content.SharedPreferences prefs =
++                androidx.preference.PreferenceManager.getDefaultSharedPreferences(player.getApplicationContext());
++        Class<?> playerClass = com.archos.mediacenter.video.player.PlayerActivity.class;
++        String active = org.robolectric.util.ReflectionHelpers.getStaticField(playerClass, "KEY_PLAYER_MANUAL_ZOOM_ACTIVE");
++        String percent = org.robolectric.util.ReflectionHelpers.getStaticField(playerClass, "KEY_PLAYER_MANUAL_ZOOM_PERCENT");
++        android.view.ViewGroup root = (android.view.ViewGroup) player.getLayoutInflater().inflate(R.layout.player, null);
++        com.archos.mediacenter.video.player.SurfaceController surface =
++                new com.archos.mediacenter.video.player.SurfaceController(root);
++        org.robolectric.util.ReflectionHelpers.setField(player, "isTVMode", true);
++        org.robolectric.util.ReflectionHelpers.setField(player, "mPreferences", prefs);
++        org.robolectric.util.ReflectionHelpers.setField(player, "mSurfaceController", surface);
++
++        prefs.edit().putBoolean(active, true).putInt(percent, 131).commit();
++        for (String filename : new String[]{"Episode%2001.mkv", "Episode%2002.mkv"}) {
++            surface.setZoomPercent(100);
++            org.robolectric.util.ReflectionHelpers.callInstanceMethod(player, "applySavedZoom",
++                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.net.Uri.class,
++                            android.net.Uri.parse("file:///synthetic/" + filename)));
++            assertEquals(131, surface.getZoomPercent());
++        }
 +    }
 +}

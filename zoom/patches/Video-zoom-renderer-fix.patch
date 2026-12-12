@@ -157,9 +157,10 @@ index 8010351..c945022 100644
      }
  
      public int getUIMode() {
-@@ -522,6 +562,13 @@ public class Player implements IPlayerControl,
+@@ -522,7 +562,14 @@ public class Player implements IPlayerControl,
          if (mPlaybackEnding) return; // a delayed service/source callback must not revive this player
-         stopPlayback();
+         // A queue advance already closed the previous source and retained its focus grant.
+         if (mUri != null || mMediaPlayer != null) stopPlayback();
          reset();
 +        // A new file's HDR/stereo metadata must be read before reusing a 2D texture.
 +        mDirectZoomRejected = false;
@@ -223,10 +224,11 @@ index 8010351..c945022 100644
          if (holder == mSurfaceHolder && mMediaPlayer != null) return;
          if (mDisplayTexture != null) onSurfaceTextureDestroyed(mDisplayTexture);
          mSurfaceHolder = holder;
-@@ -1476,6 +1554,19 @@ public class Player implements IPlayerControl,
+@@ -1476,7 +1554,20 @@ public class Player implements IPlayerControl,
                          Toast.LENGTH_LONG).show();
              }
              mVideoMetadata.setData(data);
+             updateFilmSpeed();
 +            VideoMetadata.VideoTrack video = mVideoMetadata.getVideoTrack();
 +            if (video != null && video.format != null && !video.format.isEmpty()) {
 +                // Subtitle/audio-only metadata updates reset VideoMetadata's track

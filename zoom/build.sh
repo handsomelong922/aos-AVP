@@ -48,7 +48,7 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq "package: name='org.courville.nova.zoom.next'" "$out/badging-$abi.txt"
     grep -Fq "versionName='$ver-" "$out/badging-$abi.txt"
     code=$(sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p" "$out/badging-$abi.txt")
-    (( code > 2676848 ))
+    (( code > 2676989 ))
     [[ -z ${previous_abi_code:-} || "$code" == "$previous_abi_code" ]]
     previous_abi_code=$code
     grep -Fq 'leanback-launchable-activity:' "$out/badging-$abi.txt"
