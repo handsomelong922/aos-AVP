@@ -19,9 +19,7 @@ fi
 notes=$(mktemp)
 trap 'rm -f -- "$notes"' EXIT
 cat >"$notes" <<EOF
-- 同步上游 NOVA Video Player v$version。
-- 剧集 NFO 支持导入和导出播出状态、结束日期；手动重刮削会刷新剧集播出信息。
-- 恢复 Trakt 手动导入和上传；自动刮削在保存元数据后同步到 Trakt，并避免无待处理影片时的额外扫描。
+- 修复电视遥控器左右键连按时跳错时间的问题。连按或反向按键以进度条上的目标为准，不再被解码器尚未更新的时间打乱。
 - GitHub Actions：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
 EOF
 gh release create "$tag" "$out/"*.apk "$out/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NOVA Zoom Next $version ($code)" --notes-file "$notes" --latest

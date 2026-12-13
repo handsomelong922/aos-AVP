@@ -1,0 +1,405 @@
+diff --git a/src/main/java/com/archos/mediacenter/video/player/PlayerController.java b/src/main/java/com/archos/mediacenter/video/player/PlayerController.java
+index ebf6d65..2eef45b 100644
+--- a/src/main/java/com/archos/mediacenter/video/player/PlayerController.java
++++ b/src/main/java/com/archos/mediacenter/video/player/PlayerController.java
+@@ -224,6 +224,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+     private boolean             mDragging;
+     private boolean             mSeekComplete;
+     private int                 mSeekKeyDirection;
++    private final TvDpadSeek     mTvDpadSeek = new TvDpadSeek();
+     private int                 mBarXYIconResource = R.drawable.video_format_arrow_horizontal;
+ 
+     private static boolean      mControlBarShowing, mSystemBarShowing, mSystemBarGone, mActionBarShowing, mVolumeBarShowing, mNavigationBarShowing, mIsNavBarOnBottom, mIsGestureAreaShowing;
+@@ -386,6 +387,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+     }
+ 
+     public void reset() {
++        cancelTvDpadSeek();
+         mDragging = false;
+         mSeekWasPlaying = false;
+         mIsStopped = false;
+@@ -1211,6 +1213,17 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+                     }
+                     break;
+                 case MSG_SEEK:
++                    if (mTvDpadSeek.target() >= 0) {
++                        if (mSeekKeyDirection != 0) {
++                            mNextSeek = mTvDpadSeek.move(
++                                    mSeekKeyDirection * SEEK_ACCEL_MSECS[getSeekAccelStep(mLongSeekTime)]);
++                            mLongSeekTime += SEEK_LONG_DELAY;
++                            mHandler.sendEmptyMessageDelayed(MSG_SEEK, SEEK_LONG_DELAY);
++                        }
++                        drainTvDpadSeek();
++                        setProgress();
++                        break;
++                    }
+                     if (log.isDebugEnabled()) log.debug("Handle: MSG_SEEK");
+                     if (mNextSeek >= 0) {
+                         boolean stop = false;
+@@ -1630,6 +1643,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             return;
+         mIsStopped = true;
+ 
++        cancelTvDpadSeek();
+         mHandler.removeCallbacksAndMessages(null);
+         if (hideOsdHandler != null) hideOsdHandler.removeCallbacksAndMessages(hideOsdRunnable);
+ 
+@@ -1646,6 +1660,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+                 updateVolumeBar();
+                 if (mActionBarShowing) show(FLAG_SIDE_ACTION_BAR, SHOW_TIMEOUT);
+             } else {
++                releaseTvDpadSeek(true);
+                 /* notification panel is showing, don't hide the status bar */
+                 if (mActionBarShowing) show(FLAG_SIDE_ACTION_BAR, 0);
+             }
+@@ -1672,7 +1687,11 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             return;
+ 
+         mSeekComplete = true;
+-        if (mSeekComplete && !mDragging) {
++        if (mTvDpadSeek.target() >= 0) {
++            drainTvDpadSeek();
++            return;
++        }
++        if (!mDragging) {
+             onSeekAndDraggingComplete();
+         }
+     }
+@@ -1731,7 +1750,65 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+         }
+     }
+ 
++    private boolean onTvDpadSeek(int way, KeyEvent event) {
++        int duration = 0;
++        if (mTvDpadSeek.target() < 0) {
++            if (mDragging || !isPlaybackTv() || (duration = Player.sPlayer.getDuration()) <= 0)
++                return false;
++        }
++        if (event.getRepeatCount() != 0 || mSeekKeyDirection == way) return true;
++        if (mTvDpadSeek.target() < 0) {
++            mTvDpadSeek.begin(Player.sPlayer.getCurrentPosition(), duration);
++        }
++        mSeekKeyDirection = way;
++        mLongSeekTime = 0;
++        mNextSeek = mTvDpadSeek.move(way * SEEK_SHORT_MSEC);
++        cancelFadeOut();
++        mHandler.removeMessages(MSG_SHOW_PROGRESS);
++        mHandler.removeMessages(MSG_SEEK_RESUME);
++        mHandler.removeMessages(MSG_SEEK);
++        if (!mSeekWasPlaying && Player.sPlayer.isPlaying()) {
++            mSeekWasPlaying = true;
++            Player.sPlayer.pause(STATE_SEEK);
++        }
++        mHandler.sendEmptyMessageDelayed(MSG_SEEK, SEEK_LONG_INIT_DELAY);
++        drainTvDpadSeek();
++        updatePauseButton();
++        setProgress();
++        return true;
++    }
++
++    private void drainTvDpadSeek() {
++        if (!mSeekComplete) return;
++        int next = mTvDpadSeek.take();
++        if (next >= 0) {
++            mSeekComplete = false;
++            Player.sPlayer.seekTo(next);
++        } else if (mSeekKeyDirection == 0 && !mHandler.hasMessages(MSG_SEEK)) {
++            mTvDpadSeek.clear();
++            onSeekAndDraggingComplete();
++        }
++    }
++
++    private void releaseTvDpadSeek(boolean immediate) {
++        if (mTvDpadSeek.target() < 0) return;
++        mSeekKeyDirection = 0;
++        mHandler.removeMessages(MSG_SEEK);
++        // Keep the requested position across a quick series of discrete taps.
++        if (immediate) drainTvDpadSeek();
++        else mHandler.sendEmptyMessageDelayed(MSG_SEEK, SEEK_RESUME_DELAY);
++    }
++
++    private void cancelTvDpadSeek() {
++        if (mTvDpadSeek.target() < 0) return;
++        mTvDpadSeek.clear();
++        mNextSeek = -1;
++        mSeekKeyDirection = 0;
++        mHandler.removeMessages(MSG_SEEK);
++    }
++
+     private void onSeek(int way, boolean longPress) {
++        cancelTvDpadSeek();
+         if (log.isDebugEnabled()) log.debug("onSeek {}", way);
+         cancelFadeOut();
+         mHandler.removeMessages(MSG_SHOW_PROGRESS);
+@@ -1775,6 +1852,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             if (log.isDebugEnabled()) log.debug("onStartTrackingTouch");
+             if (mIsStopped)
+                 return;
++            cancelTvDpadSeek();
+             show(FLAG_SIDE_CONTROL_BAR, 0);
+             mHandler.removeMessages(MSG_SHOW_PROGRESS);
+             mHandler.removeMessages(MSG_SEEK_RESUME);
+@@ -2643,8 +2721,14 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+                         case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                         case KeyEvent.KEYCODE_DPAD_RIGHT:
+                             if (log.isDebugEnabled()) log.debug("onKey: next");
++                            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && Player.sPlayer.canSeekForward()
++                                    && onTvDpadSeek(1, event)) {
++                                show(FLAG_SIDE_CONTROL_BAR|FLAG_SIDE_ACTION_BAR|FLAG_SIDE_SYSTEM_BAR, 0);
++                                return true;
++                            }
+                             if (Player.sPlayer.canSeekForward() && mSeekKeyDirection != 1) {
+                                 show(FLAG_SIDE_CONTROL_BAR|FLAG_SIDE_ACTION_BAR|FLAG_SIDE_SYSTEM_BAR, 0);
++                                cancelTvDpadSeek();
+                                 mSeekKeyDirection = 1;
+                                 onSeek(1, true);
+                             }
+@@ -2652,8 +2736,14 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+                         case KeyEvent.KEYCODE_MEDIA_REWIND:
+                         case KeyEvent.KEYCODE_DPAD_LEFT:
+                             if (log.isDebugEnabled()) log.debug("onKey: previous");
++                            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && Player.sPlayer.canSeekBackward()
++                                    && onTvDpadSeek(-1, event)) {
++                                show(FLAG_SIDE_CONTROL_BAR|FLAG_SIDE_ACTION_BAR|FLAG_SIDE_SYSTEM_BAR, 0);
++                                return true;
++                            }
+                             if (Player.sPlayer.canSeekBackward() && mSeekKeyDirection != -1) {
+                                 show(FLAG_SIDE_CONTROL_BAR|FLAG_SIDE_ACTION_BAR|FLAG_SIDE_SYSTEM_BAR, 0);
++                                cancelTvDpadSeek();
+                                 mSeekKeyDirection = -1;
+                                 onSeek(-1, true);
+                             }
+@@ -2792,6 +2882,13 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+                         case KeyEvent.KEYCODE_DPAD_RIGHT:
+                         case KeyEvent.KEYCODE_MEDIA_REWIND:
+                         case KeyEvent.KEYCODE_DPAD_LEFT:
++                            if (mTvDpadSeek.target() >= 0) {
++                                if ((keyCode == KeyEvent.KEYCODE_DPAD_LEFT && mSeekKeyDirection == -1)
++                                        || (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && mSeekKeyDirection == 1)) {
++                                    releaseTvDpadSeek(false);
++                                }
++                                return true;
++                            }
+                             mSeekKeyDirection = 0;
+                             if (log.isDebugEnabled()) log.debug("onKey, button up");
+                             return true;
+@@ -3125,6 +3222,7 @@ public class PlayerController implements View.OnTouchListener, OnGenericMotionLi
+             mTVMenuView2.setVisibility(show&&splitView?View.VISIBLE:View.GONE);
+         }
+         if(show){
++            releaseTvDpadSeek(true);
+             mSeekKeyDirection = 0;
+             hide();
+         }
+diff --git a/src/main/java/com/archos/mediacenter/video/player/TvDpadSeek.java b/src/main/java/com/archos/mediacenter/video/player/TvDpadSeek.java
+new file mode 100644
+index 0000000..3fb7aba
+--- /dev/null
++++ b/src/main/java/com/archos/mediacenter/video/player/TvDpadSeek.java
+@@ -0,0 +1,31 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++package com.archos.mediacenter.video.player;
++
++/** Playback cursor requested by the TV remote, independent of asynchronous decoder timestamps. */
++final class TvDpadSeek {
++    private int target = -1;
++    private int sent = -1;
++    private int end;
++
++    void begin(int position, int duration) {
++        target = sent = Math.max(0, Math.min(duration, position));
++        end = duration > 2000 ? duration - 2000 : duration;
++    }
++
++    int move(int delta) {
++        // Don't seek backwards when already inside the end margin and pressing forward.
++        final int limit = Math.max(end, target);
++        target = (int) Math.max(0L, Math.min(limit, (long) target + delta));
++        return target;
++    }
++
++    int target() { return target; }
++
++    /** Called only when the previous seek has drained. */
++    int take() {
++        if (target == sent) return -1;
++        return sent = target;
++    }
++
++    void clear() { target = sent = -1; }
++}
+diff --git a/src/test/java/com/archos/mediacenter/video/player/TvDpadSeekApi28Test.java b/src/test/java/com/archos/mediacenter/video/player/TvDpadSeekApi28Test.java
+new file mode 100644
+index 0000000..302413b
+--- /dev/null
++++ b/src/test/java/com/archos/mediacenter/video/player/TvDpadSeekApi28Test.java
+@@ -0,0 +1,125 @@
++/* SPDX-License-Identifier: Apache-2.0 */
++package com.archos.mediacenter.video.player;
++
++import static org.junit.Assert.assertTrue;
++import static org.mockito.Mockito.*;
++import static org.robolectric.Shadows.shadowOf;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.pm.PackageManager;
++import android.os.Looper;
++import android.view.KeyEvent;
++import android.view.View;
++import android.widget.FrameLayout;
++import androidx.appcompat.app.ActionBar;
++import com.archos.mediacenter.video.R;
++import java.time.Duration;
++import org.junit.After;
++import org.junit.Before;
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.Robolectric;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.Config;
++import org.robolectric.annotation.LooperMode;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 28, application = Application.class)
++@LooperMode(LooperMode.Mode.PAUSED)
++public class TvDpadSeekApi28Test {
++    private static final int LEFT = KeyEvent.KEYCODE_DPAD_LEFT;
++    private static final int RIGHT = KeyEvent.KEYCODE_DPAD_RIGHT;
++    private Player previous;
++    private Player player;
++    private PlayerController controller;
++
++    @Before public void setUp() {
++        previous = Player.sPlayer;
++        player = mock(Player.class);
++        Player.sPlayer = player;
++        when(player.isInPlaybackState()).thenReturn(true);
++        when(player.canSeekForward()).thenReturn(true);
++        when(player.canSeekBackward()).thenReturn(true);
++        when(player.getDuration()).thenReturn(100_000);
++        // Deliberately keep the decoder reporting its old position until it catches up.
++        when(player.getCurrentPosition()).thenReturn(20_000);
++        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
++        activity.setTheme(R.style.ArchosThemeBlueOverlay);
++        shadowOf(activity.getPackageManager()).setSystemFeature(PackageManager.FEATURE_LEANBACK, true);
++        ActionBar bar = mock(ActionBar.class);
++        when(bar.getCustomView()).thenReturn(new View(activity));
++        FrameLayout content = new FrameLayout(activity);
++        content.setId(R.id.action_bar_container);
++        activity.setContentView(content);
++        controller = new PlayerController(activity, activity.getWindow(), content,
++                null, null, bar);
++        controller.reset();
++    }
++
++    @After public void tearDown() {
++        // Reset without detaching a window: no controller view was attached in this fixture.
++        if (controller != null) controller.reset();
++        Player.sPlayer = previous;
++    }
++
++    private void key(int action, int key) {
++        assertTrue(controller.onKey(key, new KeyEvent(action, key)));
++    }
++
++    private void tap(int key) {
++        key(KeyEvent.ACTION_DOWN, key);
++        key(KeyEvent.ACTION_UP, key);
++    }
++
++    @Test public void tapsAccumulateWhileSeekIsBusyAndReverseFromTheLatestTarget() {
++        tap(RIGHT);
++        tap(RIGHT);
++        tap(RIGHT);
++        tap(LEFT);
++        verify(player).seekTo(25_000);
++        verify(player, never()).seekTo(30_000);
++        controller.onAllSeekComplete();
++        verify(player).seekTo(30_000);
++        controller.onAllSeekComplete();
++        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350));
++        verify(player, times(2)).seekTo(anyInt());
++        verify(player, never()).start(anyInt());
++    }
++
++    @Test public void holdingStopsOnReleaseAndCanFlushAZeroTarget() {
++        when(player.getCurrentPosition()).thenReturn(8_000);
++        key(KeyEvent.ACTION_DOWN, LEFT);
++        verify(player).seekTo(3_000);
++        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300));
++        key(KeyEvent.ACTION_UP, LEFT);
++        controller.onAllSeekComplete();
++        verify(player).seekTo(0);
++        controller.onAllSeekComplete();
++        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300));
++        verify(player, times(2)).seekTo(anyInt());
++    }
++
++    @Test public void quickTapsKeepTheTargetEvenWhenEachSeekCompletesFirst() {
++        when(player.isPlaying()).thenReturn(true, false);
++        tap(RIGHT);
++        controller.onAllSeekComplete();
++        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(40));
++        tap(RIGHT);
++        verify(player).seekTo(30_000);
++        verify(player, never()).start(anyInt());
++        controller.onAllSeekComplete();
++        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350));
++        verify(player).pause(PlayerController.STATE_SEEK);
++        verify(player).start(PlayerController.STATE_SEEK);
++    }
++
++    @Test public void newEpisodeCancelsPendingSeek() {
++        tap(RIGHT);
++        tap(RIGHT);
++        controller.reset();
++        controller.onAllSeekComplete();
++        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350));
++        verify(player, times(1)).seekTo(anyInt());
++    }
++}
+diff --git a/test/TvDpadSeekTest.java b/test/TvDpadSeekTest.java
+new file mode 100644
+index 0000000..5c964e8
+--- /dev/null
++++ b/test/TvDpadSeekTest.java
+@@ -0,0 +1,38 @@
++package com.archos.mediacenter.video.player;
++
++public final class TvDpadSeekTest {
++    private static void equal(int expected, int actual) {
++        if (expected != actual) throw new AssertionError("expected " + expected + ", got " + actual);
++    }
++
++    public static void main(String[] args) {
++        TvDpadSeek seek = new TvDpadSeek();
++        seek.begin(20_000, 100_000);
++        equal(25_000, seek.move(5_000));
++        equal(25_000, seek.take());
++        equal(30_000, seek.move(5_000));  // Decoder still seeking to 25s.
++        equal(35_000, seek.move(5_000));
++        equal(30_000, seek.move(-5_000)); // Reverse from the visible target, not the decoder.
++        equal(30_000, seek.take());
++        equal(-1, seek.take());          // No duplicate seek on release.
++        equal(25_000, seek.move(-5_000));
++        equal(0, seek.move(-60_000));
++        equal(0, seek.take());           // Zero is a real pending target.
++        equal(0, seek.move(-5_000));
++        equal(-1, seek.take());          // No repeat seek at the start.
++        equal(98_000, seek.move(Integer.MAX_VALUE));
++        equal(98_000, seek.take());
++        equal(98_000, seek.move(5_000));
++        equal(-1, seek.take());
++        equal(93_000, seek.move(-5_000));
++        equal(93_000, seek.take());
++        seek.clear();
++        equal(-1, seek.target());
++        equal(-1, seek.take());          // No stale seek after switching episode.
++        seek.begin(1_000, 1_500);
++        equal(1_500, seek.move(5_000));   // Short clips never target a negative time.
++        seek.begin(99_000, 100_000);
++        equal(94_000, seek.move(-5_000)); // Rewind from current time, not the cap.
++        System.out.println("TV D-pad seek regression checks passed");
++    }
++}
