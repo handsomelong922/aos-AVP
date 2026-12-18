@@ -171,7 +171,7 @@ index 0000000..bb12a92
 +    }
 +}
 diff --git a/build.gradle b/build.gradle
-index 7b76b6a..eca79aa 100644
+index ad2da0a..4040aae 100644
 --- a/build.gradle
 +++ b/build.gradle
 @@ -122,6 +122,7 @@ android {
@@ -200,7 +200,7 @@ index 7b76b6a..eca79aa 100644
          }
          //archivesBaseName = "" + applicationId + "-" + versionCode + "-" + versionName
          project.extensions.getByType(BasePluginExtension).archivesName.set(applicationId + "-" + versionCode + "-" + versionName)
-@@ -215,7 +216,7 @@ android {
+@@ -216,7 +217,7 @@ android {
          abi {
              enable = true
              reset()
@@ -209,3 +209,12 @@ index 7b76b6a..eca79aa 100644
              if (project.hasProperty("universal")) {
                  // universal if for fdroid now with specific version(Name|Code) and oneapk for amazon
                  enable = false
+@@ -396,5 +397,7 @@
+     testImplementation 'junit:junit:4.13.2'
+     testImplementation 'org.mockito:mockito-core:5.25.0'
+-    testImplementation 'org.robolectric:robolectric:4.18.1'
++    // Only the isolated route/speaker test invocation needs Android M support.
++    def routeTestSdk = project.hasProperty('novaLegacyRouteTests') ? '4.17' : '4.18.1'
++    testImplementation "org.robolectric:robolectric:${routeTestSdk}"
+     testImplementation 'androidx.test:core:1.7.0'
+     testImplementation 'org.slf4j:slf4j-api:2.0.20'

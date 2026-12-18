@@ -30,8 +30,32 @@ git -C "$src/Video" apply "$root/patches/Video-tv-clock-eta.patch"
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.SubtitleMemoryPolicyTest
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.LegacyTvManualZoomTest
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.TvDpadSeekTest
+    # Upstream Robolectric 4.18 dropped API 23. Keep both full multi-SDK
+    # suites, including the original three Marshmallow cases, on 4.17.
+    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor -PnovaLegacyRouteTests \
+        testNoamazonDebugUnitTest --tests "*.PlaybackRouteRecoveryTest" --tests "*.TvSpeakerPassthroughTest" \
+        -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
+    python3 - <<'PYTEST'
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+required = {
+    "PlaybackRouteRecoveryTest": (39, {"externalSwitchWorksOnApi23"}),
+    "TvSpeakerPassthroughTest": (14, {
+        "advertisedSpeakerReplacesCachedLegacyProbeWithoutKeepingItsCodecsOrModeLimits",
+        "advertisedAc3SpeakerWorksAcrossApisAndDoesNotEnablePassthroughWhenOff[23]",
+    }),
+}
+for suite, (minimum, methods) in required.items():
+    report, = Path("build/test-results/testNoamazonDebugUnitTest").glob("TEST-*." + suite + ".xml")
+    cases = ET.parse(report).findall("testcase")
+    passed = {c.attrib["name"] for c in cases if not any(c.find(k) is not None for k in ("failure", "error", "skipped"))}
+    if len(passed) < minimum or not methods <= passed:
+        raise SystemExit(f"{suite}: incomplete route coverage ({len(passed)} passed; missing {methods - passed})")
+    print(f"{suite}: {len(passed)} passed including API 23")
+PYTEST
     # Check Android 9 TV clock, renderer, startup authorities, and subtitle routing.
-    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor testNoamazonDebugUnitTest --tests "*.StartupProviderApi28Test" --tests "*.TvPlaybackClockApi28Test" --tests "*.TvFormatNavigationApi28Test" --tests "*.LegacyBrowserDpadFocusApi28Test" --tests "*.FolderPlaybackProgressTest" --tests "*.ExternalFolderPosterProgressTest" --tests "*.VideosInFolderLoaderProgressTest" --tests "*.LegacyTvManualZoomApi28Test" --tests "*.SubtitleTrackSelectionPolicyTest" --tests "*.TvDpadSeekApi28Test" --tests "*.SurfaceGeometryTest" --tests "*.TvArtworkProviderTest" --tests "*.PlaybackRouteRecoveryTest" --tests "*.TvSpeakerPassthroughTest" --tests "*.VideoPreferencesSubScreenTest" :MediaLib:testDebugUnitTest --tests "*.VideoStoreImportNotificationTest.cleanupDuringImportPreservesPendingRemount" -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
+    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor testNoamazonDebugUnitTest --tests "*.StartupProviderApi28Test" --tests "*.TvPlaybackClockApi28Test" --tests "*.TvFormatNavigationApi28Test" --tests "*.LegacyBrowserDpadFocusApi28Test" --tests "*.FolderPlaybackProgressTest" --tests "*.ExternalFolderPosterProgressTest" --tests "*.VideosInFolderLoaderProgressTest" --tests "*.LegacyTvManualZoomApi28Test" --tests "*.SubtitleTrackSelectionPolicyTest" --tests "*.TvDpadSeekApi28Test" --tests "*.SurfaceGeometryTest" --tests "*.TvArtworkProviderTest" --tests "*.VideoPreferencesSubScreenTest" :MediaLib:testDebugUnitTest --tests "*.VideoStoreImportNotificationTest.cleanupDuringImportPreservesPendingRemount" -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
     bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor assembleNoamazonRelease lintNoamazonRelease -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
 )
 ver=$(sed -nE 's/^VERSION = "v([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$root/inputs.py")
