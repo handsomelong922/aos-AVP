@@ -1,9 +1,9 @@
 diff --git a/src/main/java/com/archos/mediacenter/video/player/LocalSubtitleSelection.java b/src/main/java/com/archos/mediacenter/video/player/LocalSubtitleSelection.java
 new file mode 100644
-index 0000000..be68fd9
+index 0000000..876e7f6
 --- /dev/null
 +++ b/src/main/java/com/archos/mediacenter/video/player/LocalSubtitleSelection.java
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,131 @@
 +/* SPDX-License-Identifier: Apache-2.0 */
 +package com.archos.mediacenter.video.player;
 +
@@ -16,7 +16,10 @@ index 0000000..be68fd9
 +
 +import java.io.File;
 +import java.util.HashMap;
++import java.util.HashSet;
++import java.util.Locale;
 +import java.util.Map;
++import java.util.Set;
 +
 +/** Identity and eligibility for this one local playback source. */
 +final class LocalSubtitleSelection {
@@ -54,14 +57,31 @@ index 0000000..be68fd9
 +
 +    String[] identities(VideoMetadata metadata) {
 +        String[] result = new String[metadata.getSubtitleTrackNb()];
++        // AVOS can expose multiple language tracks from a single SAMI file.
++        // Keep the original path-only identity for every single-track sidecar.
++        Set<String> samiPaths = new HashSet<>();
++        Set<String> sharedSamiPaths = new HashSet<>();
++        for (int i = 0; i < result.length; i++) {
++            VideoMetadata.SubtitleTrack track = metadata.getSubtitleTrack(i);
++            if (track == null || !SubtitleManager.isSamiTrack(track)) continue;
++            String path = trackPath(track.path);
++            if (!samiPaths.add(path)) sharedSamiPaths.add(path);
++        }
 +        Map<String, Integer> occurrences = new HashMap<>();
 +        for (int i = 0; i < result.length; i++) {
 +            VideoMetadata.SubtitleTrack track = metadata.getSubtitleTrack(i);
 +            if (track == null) continue;
 +            if (track.isExternal) {
 +                String path = trackPath(track.path);
-+                if (!isLegacyCache(path) || cachedVariant(LocalSubtitleMatch.leaf(path)) != null)
-+                    result[i] = SubtitleMemoryPolicy.external(path, "");
++                if (!isLegacyCache(path) || cachedVariant(LocalSubtitleMatch.leaf(path)) != null) {
++                    String tag = "";
++                    if (sharedSamiPaths.contains(path)) {
++                        // Keep region/script. Identical tags stay ambiguous, never guess by ordinal.
++                        tag = "sami:" + (track.language == null ? "" :
++                                track.language.trim().replace('_', '-').toLowerCase(Locale.ROOT));
++                    }
++                    result[i] = SubtitleMemoryPolicy.external(path, tag);
++                }
 +            } else {
 +                String identity = SubtitleMemoryPolicy.embedded(track.name, track.language,
 +                        track.kind, track.format, track.disposition);
@@ -783,7 +803,7 @@ index 0000000..2dbc32b
 +    }
 +}
 diff --git a/src/test/java/com/archos/mediacenter/video/player/SubtitleTrackSelectionPolicyTest.java b/src/test/java/com/archos/mediacenter/video/player/SubtitleTrackSelectionPolicyTest.java
-index 19fd36e..8ceb239 100644
+index 19fd36e..e79cc06 100644
 --- a/src/test/java/com/archos/mediacenter/video/player/SubtitleTrackSelectionPolicyTest.java
 +++ b/src/test/java/com/archos/mediacenter/video/player/SubtitleTrackSelectionPolicyTest.java
 @@ -54,6 +54,8 @@ public class SubtitleTrackSelectionPolicyTest {
@@ -795,10 +815,36 @@ index 19fd36e..8ceb239 100644
          mMockPlayer = Mockito.mock(Player.class);
          Mockito.when(mMockPlayer.setAudioTrack(Mockito.anyInt())).thenReturn(true);
          Mockito.when(mMockPlayer.setSubtitleTrack(Mockito.anyInt())).thenReturn(true);
-@@ -426,6 +428,99 @@ public class SubtitleTrackSelectionPolicyTest {
+@@ -426,6 +428,125 @@ public class SubtitleTrackSelectionPolicyTest {
          assertEquals("Traditional Chinese variant must be selected even when all tracks have forced disposition", 2, sub);
      }
  
++    @Test
++    public void manualSamiLanguageSurvivesReorderingAgainstDefault() throws Exception {
++        AudioFixture audio = new AudioFixture("Japanese", "jpn", 1, true);
++        SubFixture en = new SubFixture("English", "en-US", "/dummy.SAMI", 0, false, 0);
++        SubFixture fr = new SubFixture("French", "fr-FR", "/dummy.SAMI", 0, false, 0);
++        mService.rememberManualSubtitleTrack(createMetadata(audio, en, fr), 1);
++        SubFixture renamed = new SubFixture("Français", "FR_fr", "/dummy.SAMI", 0, false, 0);
++        assertEquals(0, runSubtitleSelection(createMetadata(audio, renamed, en), 0, "en", "en", false));
++    }
++
++    @Test
++    public void singleTrackKeysRemainStableAndAmbiguousSamiNeverGuesses() throws Exception {
++        AudioFixture audio = new AudioFixture("Japanese", "jpn", 1, true);
++        LocalSubtitleSelection local = new LocalSubtitleSelection(Uri.parse("file:///dummy.mkv"), null);
++        for (String path : new String[]{"/dummy.smi", "/dummy.sami", "/dummy.srt"}) {
++            SubFixture en = new SubFixture("English", "en-US", path, 0, false, 0);
++            assertEquals(SubtitleMemoryPolicy.external(path, ""), local.identities(createMetadata(audio, en))[0]);
++        }
++        SubFixture hans = new SubFixture("Simplified", "zh-Hans", "/dummy.smi", 0, false, 0);
++        SubFixture hant = new SubFixture("Traditional", "zh-Hant", "/dummy.smi", 0, false, 0);
++        String[] ids = local.identities(createMetadata(audio, hans, hant));
++        assertEquals(1, SubtitleMemoryPolicy.find(ids[1], ids));
++        assertEquals(-1, SubtitleMemoryPolicy.find(SubtitleMemoryPolicy.external("/dummy.smi", ""), ids));
++        assertEquals(-1, SubtitleMemoryPolicy.find(ids[1], local.identities(createMetadata(audio, hant, hant))));
++    }
++
 +    @Test
 +    public void testManualExternalRestoresExactVariantAcrossTrackReorder() throws Exception {
 +        setPrivateField(mService, "mUri", Uri.parse("file:///shows/Show.S01E01.mkv"));
