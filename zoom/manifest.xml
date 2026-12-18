@@ -7,11 +7,11 @@
   <project name="aos-AVP" path="AVP" revision="03e76335a66b2f628e6a33f04ddfead80d91532c" upstream="nova" dest-branch="nova">
     <copyfile src="Makefile" dest="Makefile"/>
   </project>
-  <project name="aos-FileCoreLibrary" path="FileCoreLibrary" revision="0b864edd9ed5ede7007f1273b484b4756895f729" upstream="v6.6" dest-branch="v6.6"/>
-  <project name="aos-MediaLib" path="MediaLib" revision="dabb532a4292cd4edce5629088022e02450f555b" upstream="v6.6" dest-branch="v6.6"/>
-  <project name="aos-Video" path="Video" revision="dfcae43fea99cd32e5faaac023047bfc570f9397" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-FileCoreLibrary" path="FileCoreLibrary" revision="28255699159fca23b6cef1877a9c1b854c548adf" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-MediaLib" path="MediaLib" revision="a97ec075dda918af11c329fbbf7c3bdbac8a167b" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-Video" path="Video" revision="adbadf2f46093cb462f8e18570405cabdc03b9ea" upstream="v6.6" dest-branch="v6.6"/>
   <project name="aos-audiocompress" path="native/audiocompress" revision="3a3f9324d2550bd305060e1c52b803121ea09aad" upstream="master" dest-branch="master"/>
-  <project name="aos-avos" path="native/avos" revision="15c251ddfd7b618f4ca849d01a4c0b344f4953e2" upstream="v6.6" dest-branch="v6.6"/>
+  <project name="aos-avos" path="native/avos" revision="1d30a4447a5710df4f41162b3157438e9a8df23f" upstream="v6.6" dest-branch="v6.6"/>
   <project name="aos-boost-android-builder" path="native/boost" revision="43daa8621f4b74239d8fd52a545fe3344f0ff43c" upstream="master" dest-branch="master"/>
   <project name="aos-libnativehelper" path="native/libnativehelper" revision="ab46fb536b594b25f93611ad7ef0f27b8fc24edb" upstream="master" dest-branch="master"/>
   <project name="aos-libtorrent-android-builder" path="native/libtorrent-android-builder" revision="8adb532e6cbbd7554f931ef0a49e8e52056e09c3" upstream="main" dest-branch="main"/>

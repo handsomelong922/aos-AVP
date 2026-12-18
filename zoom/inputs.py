@@ -9,13 +9,13 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 BASE = "https://github.com/nova-video-player"
-VERSION = "v6.6.12"
-MANIFEST_SHA = "e3154c981170a3c3a6781c3a24eadd9a5e7ea8d18802f23feff7dc06dd6e4509"
+VERSION = "v6.6.16"
+MANIFEST_SHA = "9b524fdf3627f2522fa4e30c4e3e47c7ca935c7471d7115b490ccb3507a9ac81"
 SOURCE = {"AVP": "aos-AVP", "Video": "aos-Video", "MediaLib": "aos-MediaLib",
           "FileCoreLibrary": "aos-FileCoreLibrary"}
 APK_HASH = {
-    "armeabi-v7a": "36c2062941c896e1c4456bf6fa1f3ef02c02ee507cfe06809e52f8fef0a1806d",
-    "arm64-v8a": "052d8ff27ed5695b48b8b607e0edd608f7ed8f5707ce7cbadfbb0b68c741b920",
+    "armeabi-v7a": "c274abb452fb34de0b65044d0d9e25c4fb50f7ba29b3977111f4b53db9458890",
+    "arm64-v8a": "a3643888ed0a5a5f68d18348a144c1b39957191dc6eaa317c7f2ae992591f869",
 }
 DEPENDENCY_LIBS = {"libsentry.so", "libsentry-android.so"}
 
@@ -63,6 +63,32 @@ def verify_startup_provider(apk, aapt):
     require(declared and set(declared[1].split(";")) == authorities,
             f"{apk}: packaged VideoProvider has incorrect authorities")
 
+    require(re.search(r'android:exported\(0x[0-9a-f]+\)=\(type 0x12\)0x0\s', video_names[0]),
+            f"{apk}: media provider must stay private")
+    # Check final merged providers, including TV search's compiled string resource.
+    def provider_authority(name):
+        entries = [p for p in providers if f'="{name}"' in p]
+        require(len(entries) == 1, f"{apk}: expected one provider for {name}")
+        value = re.search(r'android:authorities\(0x[0-9a-f]+\)=("[^"]+"|@0x[0-9a-f]+)', entries[0])
+        require(value, f"{apk}: missing authority for {name}")
+        return value[1].strip('"')
+
+    prefix = "com.archos.mediacenter.video."
+    require(provider_authority(prefix + "leanback.channels.TvArtworkProvider") == package + ".tvartwork",
+            f"{apk}: incorrect artwork authority")
+    require(provider_authority(prefix + "browser.SearchProviderVideo") == package + ".search",
+            f"{apk}: incorrect browser search authority")
+    search = provider_authority(prefix + "leanback.search.VideoSearchProvider")
+    expected = package + ".leanback.search.VideoSearchProvider"
+    if search.startswith("@"):
+        resources = run(str(aapt), "dump", "--values", "resources", str(apk))
+        values = re.findall(r'^\s*resource ' + re.escape(search[1:]) +
+                            r' [^\n]+:string/tv_search_authority:[^\n]*\n\s+\(string(?:8|16)?\) "([^"]+)"',
+                            resources, re.M)
+        require(values and set(values) == {expected}, f"{apk}: wrong TV search resource")
+    else:
+        require(search == expected, f"{apk}: incorrect TV search authority")
+
     with zipfile.ZipFile(apk) as z:
         dex = [z.read(file) for file in z.namelist() if re.fullmatch(r"classes[0-9]*\.dex", file)]
 
@@ -94,8 +120,19 @@ def prepare(root, work):
         run(*git, "fetch", "--quiet", "--depth=1", f"{BASE}/{repo}.git", rev)
         run(*git, "-c", "core.hooksPath=/dev/null", "checkout", "--quiet", "--detach", "FETCH_HEAD")
         require(run(*git, "rev-parse", "HEAD") == rev, f"Wrong source at {directory}")
+    # SurfaceGeometryTest consumes AVOS's official, non-executable subtitle rectangle fixtures.
+    avos = manifest_projects["native/avos"]
+    require(avos["name"] == "aos-avos" and re.fullmatch(r"[a-f0-9]{40}", avos["revision"]), "Invalid AVOS pin")
+    fixture = "test/integration/subtitles/geometry/surface-cases.psv"
+    target = work / "native" / "avos" / fixture
+    target.parent.mkdir(parents=True, exist_ok=True)
+    run("curl", "--proto", "=https", "--proto-redir", "=https", "-fsSL", "--retry", "3",
+        "--max-time", "120", "-o", str(target),
+        f"https://raw.githubusercontent.com/nova-video-player/aos-avos/{avos['revision']}/{fixture}")
+    require(sha(target) == "0f4eb5737c0ca4a9fa260eb525bc6cdec18fb70bd4e62e98ca90de0230d25fb8",
+            "AVOS geometry fixture changed")
     for abi, expected in APK_HASH.items():
-        name = f"org.courville.nova-2677366-6.6.12-20261209.1911-{abi}-release.apk"
+        name = f"org.courville.nova-2678156-6.6.16-20261218.2236-{abi}-release.apk"
         dest = work / f"{abi}-official.apk"
         run("curl", "--proto", "=https", "--proto-redir", "=https", "-fsSL", "--retry", "3",
             "--max-time", "300", "-o", str(dest), f"{BASE}/aos-AVP/releases/download/{VERSION}/{name}")

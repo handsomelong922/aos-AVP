@@ -186,7 +186,7 @@ index 0000000..4a5a951
 +    }
 +}
 diff --git a/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java b/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java
-index c475e5e..33fddc2 100644
+index aa86c82..5ca9eaf 100644
 --- a/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java
 +++ b/src/main/java/com/archos/mediacenter/video/browser/subtitlesmanager/SubtitleManager.java
 @@ -20,10 +20,13 @@ import static com.archos.mediacenter.video.browser.subtitlesmanager.ISO639codes.
@@ -235,19 +235,7 @@ index c475e5e..33fddc2 100644
              String baseName = getName(videoUri);
              // Compute prefix early so we can purge stale cached subs for this video before
              // copying fresh ones. Without this, renamed copies from a previous run (e.g.
-@@ -491,10 +502,7 @@ public class SubtitleManager {
-                     }
-                 }
-             }
--            List<MetaFile2> subs;
--            // do not prefetch first level subs for local files to avoid duplicate on local videos since they are already captured afterwards
--            if (FileUtils.isLocal(videoUri)) subs = getSubtitleListExcludingFirstLevelSubs(videoUri);
--            else subs = getSubtitleList(videoUri);
-+            List<MetaFile2> subs = getSubtitleList(videoUri);
-             if (!subs.isEmpty() && subsDir != null){
-                 Uri target = Uri.fromFile(subsDir);
-                 final CountDownLatch latch = new CountDownLatch(subs.size()); // Initialize the CountDownLatch with a count of 1
-@@ -566,6 +574,184 @@ public class SubtitleManager {
+@@ -570,6 +581,184 @@ public class SubtitleManager {
          }
      }
  
@@ -432,7 +420,7 @@ index c475e5e..33fddc2 100644
      private static String stripExtension(Uri video){
          final String videoFileName = getName(video);
          final String videoExtension = MimeUtils.getExtension(videoFileName);
-@@ -797,9 +983,11 @@ public class SubtitleManager {
+@@ -797,9 +986,11 @@ public class SubtitleManager {
  
      public static String convertYTSSubNamingExceptions(String name) {
          String lowercaseName = name.toLowerCase(Locale.ROOT);
@@ -446,7 +434,7 @@ index c475e5e..33fddc2 100644
              return "s_traditional_chinese";
          } else if (lowercaseName.endsWith("brazilian.por") || lowercaseName.endsWith("pt-br")) {
              return "s_brazilian";
-@@ -815,10 +1003,11 @@ public class SubtitleManager {
+@@ -830,10 +1021,11 @@ public class SubtitleManager {
      }
  
      public static String getSubLanguageFromSubPathAndVideoPath(Context context, String subPath, String videoPath) {

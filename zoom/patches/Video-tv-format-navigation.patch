@@ -93,7 +93,7 @@ new file mode 100644
 index 0000000..76ff7c1
 --- /dev/null
 +++ b/src/test/java/com/archos/mediacenter/video/player/tvmenu/TvFormatNavigationApi28Test.java
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,136 @@
 +package com.archos.mediacenter.video.player.tvmenu;
 +
 +import android.app.Activity;
@@ -212,13 +212,21 @@ index 0000000..76ff7c1
 +        org.robolectric.util.ReflectionHelpers.setField(player, "mPreferences", prefs);
 +        org.robolectric.util.ReflectionHelpers.setField(player, "mSurfaceController", surface);
 +
-+        prefs.edit().putBoolean(active, true).putInt(percent, 131).commit();
++        final String audio = player.getString(R.string.save_audio_speed_setting_pref_key);
++        prefs.edit().putBoolean(active, true).putInt(percent, 131)
++                .putString("audio_speed_mode", "2").putFloat(audio, 1.25f).commit();
 +        for (String filename : new String[]{"Episode%2001.mkv", "Episode%2002.mkv"}) {
 +            surface.setZoomPercent(100);
 +            org.robolectric.util.ReflectionHelpers.callInstanceMethod(player, "applySavedZoom",
 +                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.net.Uri.class,
 +                            android.net.Uri.parse("file:///synthetic/" + filename)));
 +            assertEquals(131, surface.getZoomPercent());
++            com.archos.mediacenter.video.player.PlayerService service = org.robolectric.Robolectric
++                    .buildService(com.archos.mediacenter.video.player.PlayerService.class).get();
++            org.robolectric.util.ReflectionHelpers.setField(service, "mPreferences", prefs);
++            assertEquals(1.25f, service.getAudioSpeedFromPreferences(), 0f);
++            surface.setZoomPercent(132);
++            assertEquals(1.25f, prefs.getFloat(audio, 0f), 0f);
 +        }
 +    }
 +}

@@ -16,6 +16,7 @@ git -C "$src/Video" apply "$root/patches/Video-subtitle-delay.patch"
 git -C "$src/Video" apply "$root/patches/Video-subtitle-memory-discovery.patch" "$root/patches/Video-subtitle-memory-selection.patch"
 git -C "$src/Video" apply "$root/patches/Video-zoom-renderer-fix.patch" "$root/patches/Video-tv-zoom-controls.patch" "$root/patches/Video-tv-playback-clock.patch" "$root/patches/Video-tv-format-navigation.patch" "$root/patches/Video-tv-usb-progress.patch" "$root/patches/Video-legacy-browser-dpad.patch"
 git -C "$src/Video" apply "$root/patches/Video-tv-smooth-zoom.patch" "$root/patches/Video-tv-dpad-seek.patch"
+git -C "$src/Video" apply "$root/patches/Video-tv-clock-eta.patch"
 (
     cd "$src/Video"
     jvm=$(mktemp -d "$src/test.XXXXXX")
@@ -30,7 +31,7 @@ git -C "$src/Video" apply "$root/patches/Video-tv-smooth-zoom.patch" "$root/patc
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.LegacyTvManualZoomTest
     java -cp "$jvm:$android_jar" com.archos.mediacenter.video.player.TvDpadSeekTest
     # Check Android 9 TV clock, renderer, startup authorities, and subtitle routing.
-    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor testNoamazonDebugUnitTest --tests "*.StartupProviderApi28Test" --tests "*.TvPlaybackClockApi28Test" --tests "*.TvFormatNavigationApi28Test" --tests "*.LegacyBrowserDpadFocusApi28Test" --tests "*.FolderPlaybackProgressTest" --tests "*.ExternalFolderPosterProgressTest" --tests "*.VideosInFolderLoaderProgressTest" --tests "*.LegacyTvManualZoomApi28Test" --tests "*.SubtitleTrackSelectionPolicyTest" --tests "*.TvDpadSeekApi28Test" -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
+    bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor testNoamazonDebugUnitTest --tests "*.StartupProviderApi28Test" --tests "*.TvPlaybackClockApi28Test" --tests "*.TvFormatNavigationApi28Test" --tests "*.LegacyBrowserDpadFocusApi28Test" --tests "*.FolderPlaybackProgressTest" --tests "*.ExternalFolderPosterProgressTest" --tests "*.VideosInFolderLoaderProgressTest" --tests "*.LegacyTvManualZoomApi28Test" --tests "*.SubtitleTrackSelectionPolicyTest" --tests "*.TvDpadSeekApi28Test" --tests "*.SurfaceGeometryTest" --tests "*.TvArtworkProviderTest" --tests "*.PlaybackRouteRecoveryTest" --tests "*.TvSpeakerPassthroughTest" --tests "*.VideoPreferencesSubScreenTest" :MediaLib:testDebugUnitTest --tests "*.VideoStoreImportNotificationTest.cleanupDuringImportPreservesPendingRemount" -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
     bash ./gradlew --no-daemon --max-workers=4 --console=plain -Psponsor assembleNoamazonRelease lintNoamazonRelease -x :FileCoreLibrary:ndkBuild -x :MediaLib:ndkBuild
 )
 ver=$(sed -nE 's/^VERSION = "v([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' "$root/inputs.py")
@@ -49,7 +50,7 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq "package: name='org.courville.nova.zoom.next'" "$out/badging-$abi.txt"
     grep -Fq "versionName='$ver-" "$out/badging-$abi.txt"
     code=$(sed -nE "s/^package:.*versionCode='([0-9]+)'.*/\1/p" "$out/badging-$abi.txt")
-    (( code > 2677572 ))
+    (( code > 2677682 ))
     [[ -z ${previous_abi_code:-} || "$code" == "$previous_abi_code" ]]
     previous_abi_code=$code
     grep -Fq 'leanback-launchable-activity:' "$out/badging-$abi.txt"
